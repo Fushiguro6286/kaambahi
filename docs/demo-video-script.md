@@ -1,13 +1,13 @@
-# BolBahi demo video script (target: 2:30, max 3:00)
+# KaamBahi demo video script (target: 2:30, max 3:00)
 
-Record on a laptop with **Chrome** at https://bolbahi.vercel.app (or `docker compose up --build` → http://localhost:3000).
+Record on a laptop with **Chrome** at https://kaambahi.vercel.app (or `docker compose up --build` → http://localhost:3000).
 Use the Windows screen recorder (**Win + Alt + R**, Xbox Game Bar) or OBS, with the **microphone on**, so viewers hear you speak to the app and hear it reply.
 Before recording, open Chrome DevTools → Application → Local Storage → clear it, so the first screen is fresh.
 Zoom the browser to about 125% so the text is readable, or use the phone view (DevTools → device toolbar → a 390 px wide phone).
 
 | Time | Show on screen | Say / do |
 |---|---|---|
-| 0:00–0:15 | Home page title "बोलबही BolBahi" | "Crores of daily-wage workers in India are paid in cash on verbal promises, with no record of days, rates or dues. BolBahi lets them keep that record just by speaking." |
+| 0:00–0:15 | Home page title "कामबही KaamBahi" | "Crores of daily-wage workers in India are paid in cash on verbal promises, with no record of days, rates or dues. KaamBahi lets them keep that record just by speaking." |
 | 0:15–0:25 | Tap **🧪 Demo data load karo** | "This is Sunil, a beldar. He has about four months of entries already." Point at the badges: "No API keys. This runs fully on free browser voice." |
 | 0:25–1:05 | Tap the big 🎤 and **speak**: *"Aaj Rathore ji ki site pe 9 ghante kaam kiya, 700 tay hua, 200 advance mila, Ramesh bhi tha."* | Let the volume meter and live transcript show. The card appears and the app **speaks the read-back**. Don't talk over it. |
 | 1:05–1:25 | When it asks "सही है?", **say**: *"nahi, 750"* | It reads back again with ₹750. Only the rate changed. |

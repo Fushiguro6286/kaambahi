@@ -43,7 +43,7 @@ export default function CertificatePage() {
 
       <article className="rounded-xl border-4 border-double border-orange-500 p-5 print:rounded-none">
         <header className="mb-4 border-b-2 border-orange-300 pb-3 text-center">
-          <p className="text-sm tracking-wide text-gray-600">बोलबही · BolBahi Voice Work Ledger</p>
+          <p className="text-sm tracking-wide text-gray-600">कामबही · KaamBahi Voice Work Ledger</p>
           <h1 className="text-2xl font-bold">90 दिन कार्य प्रमाण-पत्र</h1>
           <h2 className="text-lg font-semibold">90-Day Work Certificate</h2>
           <p className="text-xs text-gray-600">भवन एवं अन्य सन्निर्माण कर्मकार कल्याण बोर्ड हेतु · For the Building &amp; Other Construction Workers Welfare Board</p>

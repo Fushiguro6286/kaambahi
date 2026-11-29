@@ -1,8 +1,8 @@
-# बोलबही · BolBahi — *your voice is your payslip*
+# कामबही · KaamBahi — *your voice is your payslip*
 
 A voice-first work ledger for India's daily-wage and migrant workers: construction beldars, naka workers, domestic workers.
 
-**Live:** https://bolbahi.vercel.app (open in Chrome, allow the mic) · **Pitch deck:** [docs/BolBahi-pitch-deck.pdf](docs/BolBahi-pitch-deck.pdf)
+**Live:** https://kaambahi.vercel.app (open in Chrome, allow the mic) · **Pitch deck:** [docs/KaamBahi-pitch-deck.pdf](docs/KaamBahi-pitch-deck.pdf)
 
 ## The problem
 
@@ -13,13 +13,13 @@ for benefits, and most workers can't produce it.
 
 Paper registers and forms don't work for people who are low-literacy, use cheap Android phones, and speak Hindi, Bhojpuri or Hinglish.
 
-## What BolBahi does
+## What KaamBahi does
 
 Each evening the worker taps one big mic button and speaks for about 10 seconds:
 
 > "Aaj Rathore ji ki site pe 9 ghante kaam kiya, 700 tay hua, 200 advance mila, Ramesh bhi tha."
 
-BolBahi:
+KaamBahi:
 
 1. **Understands it**: date, employer, site, hours, agreed rate, advance, payment and co-workers. It parses Hindi number words such as *saade saat sau* = 750 and *paune do sau* = 175.
 2. **Asks only for what's missing**, one question at a time ("कितने रुपये तय हुए थे?").

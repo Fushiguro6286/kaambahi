@@ -10,7 +10,7 @@ const deva = Noto_Sans_Devanagari({
 });
 
 export const metadata: Metadata = {
-  title: "बोलबही BolBahi — your voice is your payslip",
+  title: "कामबही KaamBahi — your voice is your payslip",
   description: "Voice-first work ledger for daily-wage workers.",
 };
 

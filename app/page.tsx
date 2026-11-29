@@ -361,7 +361,7 @@ export default function Home() {
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 p-4 pb-10">
       <header className="flex items-start justify-between gap-2">
         <div>
-          <h1 className="text-3xl font-bold text-saffron">बोलबही <span className="text-lg text-ink">BolBahi</span></h1>
+          <h1 className="text-3xl font-bold text-saffron">कामबही <span className="text-lg text-ink">KaamBahi</span></h1>
           <p className="text-sm text-gray-600">आपकी आवाज़ ही आपकी पर्ची · your voice is your payslip</p>
         </div>
         <div className="flex flex-col items-end gap-1">
