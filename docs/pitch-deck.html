@@ -166,7 +166,7 @@
   <table>
     <tr><th style="width:18%">Need</th><th style="width:25%">Default (free)</th><th style="width:22%">Optional upgrade</th><th>Cost / availability risk and what happens</th></tr>
     <tr><td>Speech-to-text</td><td>Browser Web Speech API (hi-IN) in Chrome</td><td>Sarvam Saaras (Indian languages)</td><td>Sarvam lists about ₹30 per hour of audio, so a 10-second note costs about 8 paise. Browser speech depends on Chrome and Google's servers. If it is missing (e.g. Firefox), tap mode takes over.</td></tr>
-    <tr><td>Text-to-speech</td><td>Browser speechSynthesis with a Hindi voice</td><td>Sarvam Bulbul</td><td>If a phone has no Hindi voice, the text is still shown on screen. If Sarvam fails, the app falls back to the browser voice automatically.</td></tr>
+    <tr><td>Hindi voice (text-to-speech)</td><td>Browser speechSynthesis with a Hindi voice</td><td>ElevenLabs Hindi voice, then Sarvam Bulbul</td><td>ElevenLabs gives a natural Hindi voice using its cheapest fast model, and repeated lines are cached to save credits. If it gets costly or fails, the app falls back to Sarvam, then the browser voice. If a phone has no Hindi voice, the text is still on screen.</td></tr>
     <tr><td>Understanding the note</td><td>Rule-based extractor with a Hindi number parser</td><td>OpenAI gpt-4o-mini, strict JSON</td><td>If an LLM gets costly or goes down, the rule-based extractor already handles the core flow. Providers sit behind server proxies, so they can be swapped without touching the app.</td></tr>
     <tr><td>Hosting and data</td><td>Docker or Vercel; data in phone storage</td><td>—</td><td>No server database to pay for. Risk: a lost or wiped phone loses its data. Encrypted backup and export are on the roadmap.</td></tr>
   </table>

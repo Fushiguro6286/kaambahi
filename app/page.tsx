@@ -8,7 +8,7 @@ import EntryCard from "@/components/EntryCard";
 import TapEntry from "@/components/TapEntry";
 import TapKeypad from "@/components/TapKeypad";
 import Onboarding from "@/components/Onboarding";
-import ProviderBadge, { useProviders } from "@/components/ProviderBadge";
+import ProviderBadge, { serverVoice, useProviders } from "@/components/ProviderBadge";
 import { ANSWER_WAIT_MS, LOW_CONFIDENCE, MAX_FAILURES_BEFORE_TAP, MIN_WAGE_DAILY } from "@/lib/config";
 import {
   classifyAnswer,
@@ -100,7 +100,7 @@ export default function Home() {
   async function say(line: Line) {
     const text = typeof line === "string" ? line : line[lang.current];
     setCaption(text);
-    await speak(text, { useSarvam: prov.current.sarvam, lang: lang.current });
+    await speak(text, { server: serverVoice(prov.current), lang: lang.current });
   }
 
   async function hear(firstSpeechMs?: number): Promise<ListenResult> {
@@ -378,7 +378,7 @@ export default function Home() {
 
       {!worker ? (
         <>
-          <Onboarding useSarvam={providers.sarvam} onDone={(w) => setWorker(w)} />
+          <Onboarding useSarvam={providers.sarvam} serverTTS={serverVoice(providers)} onDone={(w) => setWorker(w)} />
           {demoLink}
         </>
       ) : (

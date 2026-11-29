@@ -21,7 +21,7 @@ const NAME_FILLER = new Set(["mera", "meri", "naam", "hai", "main", "hoon", "hu"
 
 type Step = "start" | "name" | "trade" | "pin";
 
-export default function Onboarding({ useSarvam, onDone }: { useSarvam: boolean; onDone: (w: Worker) => void }) {
+export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam: boolean; serverTTS: boolean; onDone: (w: Worker) => void }) {
   const [step, setStep] = useState<Step>("start");
   const [name, setName] = useState("");
   const [trade, setTrade] = useState("");
@@ -33,7 +33,7 @@ export default function Onboarding({ useSarvam, onDone }: { useSarvam: boolean; 
 
   async function ask(line: string, onText: (t: string) => void) {
     setCaption(line);
-    await speak(line, { useSarvam });
+    await speak(line, { server: serverTTS });
     setListening(true);
     handle.current = listen({ useSarvam, onLevel: setLevel, onInterim: onText });
     const r = await handle.current.result;
@@ -63,12 +63,12 @@ export default function Onboarding({ useSarvam, onDone }: { useSarvam: boolean; 
     handle.current?.stop();
     setStep("pin");
     setCaption(P.askPin.hi);
-    void speak(P.askPin.hi, { useSarvam });
+    void speak(P.askPin.hi, { server: serverTTS });
   };
   const finish = () => {
     const w: Worker = { name: name.trim(), trade: trade.trim(), pin, created_at: new Date().toISOString() };
     saveWorker(w);
-    void speak(P.welcome(w.name).hi, { useSarvam });
+    void speak(P.welcome(w.name).hi, { server: serverTTS });
     onDone(w);
   };
 

@@ -47,14 +47,16 @@ Local dev without Docker: `npm install && npm run dev`.
 | Capability | No-key mode (default, free) | Key mode (optional) |
 |---|---|---|
 | Speech-to-text | Browser Web Speech API (`hi-IN`, interim results) | Sarvam `saaras:v4` via `/api/stt` (`SARVAM_API_KEY`) |
-| Text-to-speech | `window.speechSynthesis` with a hi-IN voice | Sarvam Bulbul `bulbul:v3` via `/api/tts` |
+| Text-to-speech (Hindi voice) | `window.speechSynthesis` with a hi-IN voice | **ElevenLabs Hindi voice** (`ELEVENLABS_API_KEY`, model `eleven_flash_v2_5`) via `/api/tts`; Sarvam Bulbul `bulbul:v3` as second choice |
 | Extraction | Rule-based extractor (`lib/extract.ts`) | OpenAI JSON-schema extraction, temperature 0, via `/api/extract` (`OPENAI_API_KEY`, `OPENAI_MODEL`) |
 
 Every paid call has a fallback. If a provider fails or has no key, the app silently uses the free path. A badge in the corner shows which mode
 is active, for example "Sarvam key not set — using browser voice". Keys live only on the server and are never sent to the browser.
-`GET /api/status` returns `{ "sarvam": bool, "openai": bool }`.
+`GET /api/status` returns `{ "sarvam": bool, "openai": bool, "elevenlabs": bool }`.
 
-To use keys: `cp .env.example .env`, fill it in, then run `docker compose up --build`. Optional overrides: `SARVAM_STT_MODEL`, `SARVAM_TTS_MODEL`, `SARVAM_TTS_SPEAKER`.
+**ElevenLabs Hindi voice.** Set `ELEVENLABS_API_KEY` and every spoken line (read-backs, questions, hisaab) uses ElevenLabs. The order is ElevenLabs, then Sarvam, then the browser voice. If `ELEVENLABS_VOICE_ID` is empty, the server picks a Hindi-capable voice from your account. To choose one yourself, add a Hindi voice to *My Voices* in the ElevenLabs Voice Library and paste its ID. Numbers are normalised to Hindi (`language_code: "hi"`), and repeated lines are cached in the browser to save credits. The Voice Library can't be used through the API on the free tier. ElevenLabs default voices expire on 31 Dec 2026, so pin your own voice for anything long-lived.
+
+To use keys: `cp .env.example .env`, fill it in, then run `docker compose up --build`. Optional overrides: `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`, `SARVAM_STT_MODEL`, `SARVAM_TTS_MODEL`, `SARVAM_TTS_SPEAKER`.
 
 ## Tests
 
@@ -63,10 +65,11 @@ npm install
 npm test
 ```
 
-There are 49 Vitest tests covering:
+There are 52 Vitest tests covering:
 
 - the Hindi number parser (`tests/numbers.test.ts`)
 - the extractor, corrections, yes/no and intents, sanity checks and fuzzy names (`tests/extract.test.ts`)
+- the ElevenLabs request shape and fallback (`tests/elevenlabs.test.ts`)
 - the hash chain and tamper detection, the pure-JS SHA-256 fallback, demo data, hisaab numbers and read-back phrasing (`tests/ledger.test.ts`)
 
 ## Architecture
@@ -83,7 +86,7 @@ There are 49 Vitest tests covering:
  │               (every spoken line)   │                                                   │
  │                     │ speak()       ▼ haan / nahi / "700 nahi 750" / ✅ ❌               │
  │                     ▼                                                                   │
- │        speechSynthesis or /api/tts        lib/ledger.ts ── SHA-256 hash chain ──►       │
+ │        speechSynthesis or /api/tts (ElevenLabs → Sarvam)        lib/ledger.ts ── SHA-256 hash chain ──►       │
  │                                           localStorage (bolbahi.entries.v1)             │
  │                                                │                                        │
  │                     lib/hisaab.ts ◄────────────┼────────────► /ledger (calendar)        │

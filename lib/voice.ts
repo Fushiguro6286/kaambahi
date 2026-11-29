@@ -228,11 +228,14 @@ async function sarvamTranscribe(blob: Blob): Promise<string | null> {
 
 // ---------------- TTS ----------------
 let currentAudio: HTMLAudioElement | null = null;
+let endCurrent: (() => void) | null = null;
 
 export function stopSpeaking(): void {
   try {
     currentAudio?.pause();
     currentAudio = null;
+    endCurrent?.();
+    endCurrent = null;
     window.speechSynthesis?.cancel();
   } catch {
     /* nothing playing */
@@ -268,32 +271,45 @@ function browserSpeak(text: string, lang: Lang): Promise<void> {
   });
 }
 
-async function sarvamSpeak(text: string, lang: Lang): Promise<boolean> {
+// Fixed lines ("दर्ज हो गया।", questions) repeat a lot; don't pay for them twice.
+const audioCache = new Map<string, string>();
+
+/** Server voice (ElevenLabs Hindi, else Sarvam). Returns false so the caller can fall back to the browser voice. */
+async function serverSpeak(text: string, lang: Lang): Promise<boolean> {
   try {
-    const r = await fetch("/api/tts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, lang }),
-    });
-    if (!r.ok) return false;
-    const { audio } = (await r.json()) as { audio?: string };
-    if (!audio) return false;
-    const el = new Audio(`data:audio/wav;base64,${audio}`);
+    const cacheKey = `${lang}|${text}`;
+    let src = audioCache.get(cacheKey);
+    if (!src) {
+      const r = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, lang }),
+      });
+      if (!r.ok) return false;
+      const { audio, mime } = (await r.json()) as { audio?: string; mime?: string };
+      if (!audio) return false;
+      src = `data:${mime ?? "audio/mpeg"};base64,${audio}`;
+      if (audioCache.size > 60) audioCache.delete(audioCache.keys().next().value!);
+      audioCache.set(cacheKey, src);
+    }
+    const el = new Audio(src);
     currentAudio = el;
-    await new Promise<void>((resolve) => {
-      el.onended = el.onerror = () => resolve();
-      el.play().catch(() => resolve());
+    return await new Promise<boolean>((resolve) => {
+      endCurrent = () => resolve(true); // pause() never fires onended
+      el.onended = () => resolve(true);
+      el.onerror = () => resolve(false);
+      el.play().catch(() => resolve(false)); // autoplay blocked -> browser voice
     });
-    return true;
   } catch {
     return false;
   }
 }
 
-export async function speak(text: string, opts: { useSarvam: boolean; lang?: Lang }): Promise<void> {
+/** server: true when ElevenLabs or Sarvam is configured on the server. */
+export async function speak(text: string, opts: { server: boolean; lang?: Lang }): Promise<void> {
   stopSpeaking();
   const lang = opts.lang ?? "hi";
-  if (opts.useSarvam && (await sarvamSpeak(text, lang))) return;
+  if (opts.server && (await serverSpeak(text, lang))) return;
   await browserSpeak(text, lang);
 }
 

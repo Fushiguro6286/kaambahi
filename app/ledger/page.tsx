@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import Calendar from "@/components/Calendar";
 import EntryCard from "@/components/EntryCard";
-import { useProviders } from "@/components/ProviderBadge";
+import { serverVoice, useProviders } from "@/components/ProviderBadge";
 import { dayStatuses, loadEntries, totals, type Entry } from "@/lib/ledger";
 import { formatINR } from "@/lib/numbers";
 import { readBack } from "@/lib/phrases";
@@ -57,7 +57,7 @@ export default function LedgerPage() {
       {selected &&
         (dayEntries.length ? (
           dayEntries.map((e) => (
-            <EntryCard key={e.id} fields={e} entry={e} onPlay={() => void speak(readBack(e, "hi"), { useSarvam: providers.sarvam })} />
+            <EntryCard key={e.id} fields={e} entry={e} onPlay={() => void speak(readBack(e, "hi"), { server: serverVoice(providers) })} />
           ))
         ) : (
           <p className="rounded-2xl bg-white p-4 text-center text-gray-500 shadow">⚪ {selected} — कुछ दर्ज नहीं</p>
