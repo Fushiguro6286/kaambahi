@@ -2,6 +2,8 @@
 
 A voice-first work ledger for India's daily-wage and migrant workers: construction beldars, naka workers, domestic workers.
 
+**Live:** https://bolbahi.vercel.app (open in Chrome, allow the mic) · **Pitch deck:** [docs/BolBahi-pitch-deck.pdf](docs/BolBahi-pitch-deck.pdf)
+
 ## The problem
 
 Daily-wage workers are paid in cash, on verbal promises, by contractors who change every few weeks. They usually have no record of

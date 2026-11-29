@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BolBahi — Pitch Deck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=block" rel="stylesheet">
+<style>
+  @page { size: 13.333in 7.5in; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif; color: #1f2937; }
+  .slide { width: 13.333in; height: 7.5in; padding: 0.55in 0.75in; page-break-after: always; position: relative; overflow: hidden; background: #fffaf3; }
+  .slide:last-child { page-break-after: auto; }
+  .slide::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 0.18in; background: #f97316; }
+  .kicker { font-size: 13pt; letter-spacing: .08em; text-transform: uppercase; color: #c2410c; font-weight: 700; margin: 0 0 .1in; }
+  h1 { font-size: 40pt; margin: 0 0 .15in; line-height: 1.1; }
+  h2 { font-size: 28pt; margin: 0 0 .25in; line-height: 1.15; }
+  h3 { font-size: 15pt; margin: 0 0 .06in; color: #9a3412; }
+  p, li { font-size: 15pt; line-height: 1.45; margin: 0 0 .08in; }
+  ul { margin: 0; padding-left: .3in; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .35in; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .3in; }
+  .card { background: #fff; border-radius: 14px; padding: .22in .26in; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .big { font-size: 34pt; font-weight: 700; color: #c2410c; line-height: 1.05; margin: 0 0 .05in; }
+  .small { font-size: 11pt; color: #4b5563; }
+  .quote { font-size: 19pt; background: #fff; border-left: 6px solid #f97316; padding: .18in .25in; border-radius: 0 12px 12px 0; margin: .15in 0 .25in; }
+  .foot { position: absolute; left: .75in; right: .75in; bottom: .3in; display: flex; justify-content: space-between; font-size: 10pt; color: #6b7280; }
+  table { border-collapse: collapse; width: 100%; font-size: 13pt; }
+  th, td { text-align: left; padding: .07in .1in; border-bottom: 1px solid #fed7aa; vertical-align: top; }
+  th { color: #9a3412; }
+  .title-slide { background: #c2410c; color: #fff; }
+  .title-slide::before { display: none; }
+  .title-slide h1 { font-size: 64pt; }
+  .title-slide p { font-size: 20pt; }
+  .pill { display: inline-block; background: rgba(255,255,255,.18); border-radius: 999px; padding: .05in .2in; font-size: 14pt; margin: .05in .1in 0 0; }
+  .flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: .15in; }
+  .step { background: #fff; border-radius: 12px; padding: .15in; font-size: 12.5pt; line-height: 1.35; border-top: 5px solid #f97316; }
+  .tight p, .tight li { font-size: 13.5pt; line-height: 1.38; }
+  .tight .small { font-size: 10.5pt; }
+  .step b { display: block; font-size: 13.5pt; margin-bottom: .05in; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide title-slide">
+  <p class="kicker" style="color:#ffedd5">Build for Bharat · Round 2 · Theme: Livelihoods and small business</p>
+  <h1>बोलबही · BolBahi</h1>
+  <p style="font-size:28pt;font-weight:600;margin-bottom:.3in">Your voice is your payslip.</p>
+  <p>A voice-first work ledger for India's daily-wage and migrant workers. A worker speaks a 10-second note each evening in Hindi, Bhojpuri or Hinglish. BolBahi turns it into a tamper-evident record of days, rates, advances and dues, speaks back the weekly hisaab, and produces the 90-day work certificate welfare boards ask for.</p>
+  <p style="margin-top:.3in">
+    <span class="pill">Live: bolbahi.vercel.app</span>
+    <span class="pill">Code: github.com/Fushiguro6286/bolbahi</span>
+    <span class="pill">Runs with no API keys</span>
+  </p>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <p class="kicker">The problem</p>
+  <h2>Daily-wage workers are paid in cash, on verbal promises, with no record.</h2>
+  <div class="grid2">
+    <div>
+      <ul>
+        <li>A beldar or naka worker changes contractor every few weeks. The rate is agreed by mouth, advances are given in cash, and the final settlement is whatever the contractor remembers.</li>
+        <li>With no record of days worked, rate agreed and money received, a worker cannot argue unpaid wages. Wage theft is invisible.</li>
+        <li>To register with a construction welfare board and access its benefits, a worker must show <b>90 days of work in the last 12 months</b>. Most cannot produce it.</li>
+        <li>Paper registers and form-based apps assume literacy and typing. Many of these workers have low literacy and cheap Android phones.</li>
+      </ul>
+    </div>
+    <div class="grid2" style="gap:.2in">
+      <div class="card"><p class="big">5.7 crore</p><p class="small">workers registered with state BOCW welfare boards (Ministry of Labour, 30 June 2024)</p></div>
+      <div class="card"><p class="big">₹1.15 lakh cr</p><p class="small">cess collected by the boards, of which about ₹66,000 crore has been spent (Ministry of Labour, Aug 2024)</p></div>
+      <div class="card"><p class="big">~7%</p><p class="small">of registered beneficiaries availed welfare benefits on average, 2017-18 to 2019-20, in one CAG audit of BOCW welfare</p></div>
+      <div class="card"><p class="big">31.9 crore</p><p class="small">unorganised workers registered on e-Shram (PIB, 18 Aug 2026)</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: PIB / Ministry of Labour & Employment releases; Rajya Sabha reply on BOCW cess (31 Mar 2024); CAG BOCW audit reports.</span><span>2</span></div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <p class="kicker">Why voice</p>
+  <h2>Speaking is how this work is already agreed. So recording it should be speaking too.</h2>
+  <div class="quote">“Aaj Rathore ji ki site pe 9 ghante kaam kiya, 700 tay hua, 200 advance mila, Ramesh bhi tha.”</div>
+  <div class="grid3">
+    <div class="card"><h3>No typing, no forms</h3><p>One giant mic button. Ten seconds of speech replaces a register entry. Big icons and spoken replies mean reading is optional.</p></div>
+    <div class="card"><h3>Their language, mixed</h3><p>Hindi, Bhojpuri-flavoured Hindi and Hinglish, in Devanagari or Roman. Hindi number words such as “saade saat sau” (750) and “paune do sau” (175) are understood.</p></div>
+    <div class="card"><h3>Read back before saving</h3><p>Every entry is spoken back: “आज, Rathore ji की साइट। 9 घंटे, 700 रुपये तय… सही है?” The worker says haan or nahi, or corrects it: “700 nahi 750”.</p></div>
+  </div>
+  <div class="foot"><span>BolBahi · Pitch deck</span><span>3</span></div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <p class="kicker">The solution · one core flow, end to end</p>
+  <h2>Speak → confirm → saved, hash-chained → hisaab → certificate</h2>
+  <div class="flow">
+    <div class="step"><b>1. Record</b>Tap the mic. Live volume meter and live transcript. Stops after 2 seconds of silence.</div>
+    <div class="step"><b>2. Understand</b>Extracts date (aaj / kal / parso), employer, site, hours, rate, advance, paid and co-workers.</div>
+    <div class="step"><b>3. Ask only what is missing</b>“Kitne rupaye tay hue the?” One question at a time, at most two.</div>
+    <div class="step"><b>4. Read back</b>Card with icons plus speech. Haan saves, nahi asks “Kya galat hai?” and fixes only that field.</div>
+    <div class="step"><b>5. Save</b>Timestamped entry with a SHA-256 hash that includes the previous entry's hash. Any later edit breaks the chain.</div>
+    <div class="step"><b>6. Use it</b>“Hisaab sunao” speaks earned, received and owed this week. “Saboot” opens the 90-day certificate.</div>
+  </div>
+  <div class="grid2" style="margin-top:.3in">
+    <div class="card"><h3>Weekly hisaab, spoken</h3><p>“इस हफ्ते 5 दिन काम किया। 3,500 बनता है, 1,100 मिला। 2,400 बाकी है।” It also warns when an employer's rate is below the state minimum wage.</p></div>
+    <div class="card"><h3>90-day work certificate</h3><p>Printable, bilingual Hindi + English: worker, trade, every date worked, site, employer, hours and short entry hashes, with chain verification. Ready to take to a welfare board.</p></div>
+  </div>
+  <div class="foot"><span>BolBahi · Pitch deck</span><span>4</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <p class="kicker">Built for messy reality</p>
+  <h2>It works on a noisy site, on a cheap phone, and even without voice.</h2>
+  <div class="grid2">
+    <ul>
+      <li><b>Unclear audio:</b> “Awaaz saaf nahi aayi, phone muh ke paas rakhkar dobara boliye.” After two failures it switches to an icon keypad.</li>
+      <li><b>No speech support or mic denied:</b> a clear Hindi message and the tap form, so the app is still usable.</li>
+      <li><b>Misheard amounts:</b> a sanity check asks “7,000 kaha ya 700?” before saving.</li>
+      <li><b>Silence while confirming:</b> asks once more after 8 seconds, then waits for big ✅ / ❌ buttons.</li>
+      <li><b>Names heard differently:</b> “Rathod” or “राठौर” are matched to “Rathore ji” from past confirmed entries.</li>
+    </ul>
+    <ul>
+      <li><b>Privacy by default:</b> no account and no server database. Entries stay on the worker's phone, protected by a 4-digit PIN.</li>
+      <li><b>Tamper-evident:</b> the certificate re-verifies the whole hash chain and shows if anything was altered.</li>
+      <li><b>Free to run:</b> the full flow works with browser speech APIs and a rule-based extractor. No paid key is needed.</li>
+      <li><b>Tested:</b> 49 automated tests cover the Hindi number parser, extractor, corrections, hash chain and hisaab.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>BolBahi · Pitch deck</span><span>5</span></div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <p class="kicker">Who it is for</p>
+  <h2>Users and how many there could be</h2>
+  <div class="grid2">
+    <div>
+      <h3>Primary users</h3>
+      <ul>
+        <li>Construction workers: beldars, masons, painters, carpenters. 5.7 crore are registered with BOCW boards, and many more are unregistered.</li>
+        <li>Naka / labour-chowk workers hired by the day, often migrants from UP and Bihar working in cities like Delhi-NCR, Mumbai and Surat.</li>
+        <li>Domestic workers paid monthly in cash, with days off and advances to track.</li>
+      </ul>
+      <h3 style="margin-top:.2in">Who buys or distributes</h3>
+      <ul>
+        <li>Construction worker unions and labour NGOs, who need evidence for wage claims and board registrations.</li>
+        <li>State BOCW welfare boards, which hold large unspent cess and need verified beneficiaries.</li>
+      </ul>
+    </div>
+    <div class="grid2" style="gap:.2in;align-content:start">
+      <div class="card"><p class="big">31.9 cr</p><p class="small">total addressable: unorganised workers registered on e-Shram</p></div>
+      <div class="card"><p class="big">5.7 cr</p><p class="small">serviceable first: registered construction workers, the group the 90-day certificate is built for</p></div>
+      <div class="card" style="grid-column: span 2"><p class="big">1 city → 1 state</p><p class="small">Initial target: workers reached through unions and NGOs in Delhi-NCR, then one state board partnership. Even 1% of registered construction workers is about 5.7 lakh users.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Sources: PIB / Ministry of Labour & Employment.</span><span>6</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <p class="kicker">What it depends on</p>
+  <h2>Every paid service is optional and has a free fallback</h2>
+  <table>
+    <tr><th style="width:18%">Need</th><th style="width:25%">Default (free)</th><th style="width:22%">Optional upgrade</th><th>Cost / availability risk and what happens</th></tr>
+    <tr><td>Speech-to-text</td><td>Browser Web Speech API (hi-IN) in Chrome</td><td>Sarvam Saaras (Indian languages)</td><td>Sarvam lists about ₹30 per hour of audio, so a 10-second note costs about 8 paise. Browser speech depends on Chrome and Google's servers. If it is missing (e.g. Firefox), tap mode takes over.</td></tr>
+    <tr><td>Text-to-speech</td><td>Browser speechSynthesis with a Hindi voice</td><td>Sarvam Bulbul</td><td>If a phone has no Hindi voice, the text is still shown on screen. If Sarvam fails, the app falls back to the browser voice automatically.</td></tr>
+    <tr><td>Understanding the note</td><td>Rule-based extractor with a Hindi number parser</td><td>OpenAI gpt-4o-mini, strict JSON</td><td>If an LLM gets costly or goes down, the rule-based extractor already handles the core flow. Providers sit behind server proxies, so they can be swapped without touching the app.</td></tr>
+    <tr><td>Hosting and data</td><td>Docker or Vercel; data in phone storage</td><td>—</td><td>No server database to pay for. Risk: a lost or wiped phone loses its data. Encrypted backup and export are on the roadmap.</td></tr>
+  </table>
+  <p style="margin-top:.2in">Keys stay on the server and are never sent to the phone. With no keys, the app starts in free mode and shows “key not set — using browser voice”.</p>
+  <div class="foot"><span>Pricing source: Sarvam AI API pricing page.</span><span>7</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide tight">
+  <p class="kicker">Launch plan</p>
+  <h2>Go where workers already gather, through people they already trust</h2>
+  <div class="grid3">
+    <div class="card"><h3>1 · Pilot (month 1-2)</h3><p>Partner with one construction workers' union or labour NGO in Delhi-NCR. Onboard about 50 workers at labour chowks and sites. Volunteers set it up in two minutes; after that it is voice only.</p><p class="small">Measure: entries per worker per week, read-back correction rate, disputes where the ledger helped.</p></div>
+    <div class="card"><h3>2 · Prove value (month 3-6)</h3><p>Help pilot workers reach 90 logged days and take certificates to board registration camps. Use co-worker confirmations to strengthen records. Grow by word of mouth: “Ramesh bhi tha” brings Ramesh in.</p><p class="small">Measure: board registrations supported, wages recovered.</p></div>
+    <div class="card"><h3>3 · Scale (month 6+)</h3><p>Pitch a state BOCW board on certificate intake and outreach. Add WhatsApp voice notes and missed-call IVR for feature phones. Expand to domestic and naka workers in other cities.</p><p class="small">Measure: monthly active workers, cost per verified registration.</p></div>
+  </div>
+  <div class="grid2" style="margin-top:.25in">
+    <div class="card"><h3>Business model</h3><p>Always free for workers. Revenue from unions, NGOs and CSR programmes (per-worker per-year), and from welfare boards for verified-registration and outreach tooling.</p></div>
+    <div class="card"><h3>Why it can spread</h3><p>No app store, no account and no paid keys: it is a link that opens in Chrome. Co-worker mentions and union networks do the distribution.</p></div>
+  </div>
+  <div class="foot"><span>BolBahi · Pitch deck</span><span>8</span></div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <p class="kicker">Roadmap · and honest limits today</p>
+  <h2>From a self-recorded ledger to trusted proof</h2>
+  <div class="grid2">
+    <div>
+      <h3>Next</h3>
+      <ul>
+        <li>WhatsApp voice-note intake: forward a note, get the read-back as a reply.</li>
+        <li>Missed-call IVR for feature phones.</li>
+        <li>Co-worker voice confirmations for each day.</li>
+        <li>UPI SMS matching to mark days as paid automatically.</li>
+        <li>Worker-approved reminder calls to employers about dues.</li>
+        <li>Union group claims built from many workers' ledgers.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Limits we are open about</h3>
+      <ul>
+        <li>Entries are self-recorded. The hash chain proves they were not edited later, not that they are true. Co-worker and payment confirmations address this.</li>
+        <li>Browser voice needs Chrome and a data connection. IVR and WhatsApp remove that dependency.</li>
+        <li>Data lives on one phone until backup ships.</li>
+        <li>The minimum wage used for warnings is an example value. It must be set per state and trade.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>BolBahi · Pitch deck</span><span>9</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide title-slide">
+  <p class="kicker" style="color:#ffedd5">Try it</p>
+  <h1 style="font-size:52pt">बोलबही · BolBahi</h1>
+  <p style="font-size:24pt">Your voice is your payslip.</p>
+  <ul style="margin-top:.3in">
+    <li>Live link: <b>https://bolbahi.vercel.app</b> (open in Chrome, allow the microphone, tap “Demo data load karo”)</li>
+    <li>Code: <b>https://github.com/Fushiguro6286/bolbahi</b></li>
+    <li>Run locally: <b>docker compose up --build</b> → http://localhost:3000, no keys needed</li>
+  </ul>
+</section>
+
+</body>
+</html>
