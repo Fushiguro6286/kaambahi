@@ -14,7 +14,7 @@ Zoom the browser to about 125% so the text is readable, or use the phone view (D
 | 1:25–1:35 | **Say**: *"haan"* | Chime plus "दर्ज हो गया". Say: "Saved, timestamped and hash-chained." |
 | 1:35–1:55 | Tap **🧮 हिसाब सुनाओ** | It speaks earned / received / owed and the minimum-wage warning. Point at the big numbers. |
 | 1:55–2:15 | Tap **📒 खाता** → the calendar | "Green is paid, red is money owed, orange is incomplete." Tap today: show the card, transcript and hash, and tap 🔊 to play the read-back. |
-| 2:15–2:40 | Back home → tap **📜 मेरा सबूत** | It speaks "95+ दिन दर्ज हैं…" and opens the certificate. Scroll it: bilingual, dates, sites, hours, "hash chain verified". Click Print / Save as PDF. |
+| 2:15–2:40 | Back home → tap **📜 मेरा सबूत** | It speaks "95+ दिन दर्ज हैं…" and opens the certificate. Scroll it: bilingual, dates, sites, hashes, "hash chain verified". Click Print / Save as PDF. |
 | 2:40–2:55 | Optional: show the tap keypad ("✋ बटन से भरें") | "If there's no mic or the voice isn't clear, it falls back to big buttons." |
 | 2:55–3:00 | GitHub repo URL | "Code on GitHub. Runs with docker compose up, no keys." |
 

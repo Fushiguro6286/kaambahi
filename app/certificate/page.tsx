@@ -11,11 +11,9 @@ export default function CertificatePage() {
   const [worker, setWorker] = useState<Worker | null>(null);
   const [rows, setRows] = useState<Entry[] | null>(null);
   const [chainOK, setChainOK] = useState<boolean | null>(null);
-  const [fingerprint, setFingerprint] = useState("—");
 
   useEffect(() => {
     const all = loadEntries();
-    if (all.length) setFingerprint(all[all.length - 1].hash.slice(0, 12).toUpperCase()); // tip of the hash chain
     setWorker(loadWorker());
     setRows(certificateEntries(all));
     verifyChain(all).then((broken) => setChainOK(broken === -1));
@@ -70,14 +68,12 @@ export default function CertificatePage() {
           <dd className={`font-bold ${chainOK === false ? "text-red-700" : ""}`}>
             {chainOK === null ? "…" : chainOK ? "✔ सत्यापित / verified, untampered" : "✖ टूटी / broken — entries were altered"}
           </dd>
-          <dt className="text-gray-600">बही पहचान / Ledger fingerprint</dt>
-          <dd className="font-mono font-bold">{fingerprint}</dd>
         </dl>
 
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="bg-orange-50">
-              {["#", "तारीख / Date", "साइट / Site", "मालिक / Employer", "घंटे / Hours"].map((h) => (
+              {["#", "तारीख / Date", "साइट / Site", "मालिक / Employer", "घंटे / Hours", "Hash"].map((h) => (
                 <th key={h} className="border border-gray-300 px-2 py-1 font-semibold">{h}</th>
               ))}
             </tr>
@@ -90,6 +86,7 @@ export default function CertificatePage() {
                 <td className="border border-gray-300 px-2">{e.site ?? "—"}</td>
                 <td className="border border-gray-300 px-2">{e.employer_name ?? "—"}</td>
                 <td className="border border-gray-300 px-2">{e.hours ?? "—"}</td>
+                <td className="border border-gray-300 px-2 font-mono text-[11px]">{e.hash.slice(0, 10)}</td>
               </tr>
             ))}
           </tbody>
