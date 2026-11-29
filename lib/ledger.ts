@@ -1,0 +1,262 @@
+// Ledger storage (browser localStorage), SHA-256 hash chain, settlement and totals.
+import { CERT_WINDOW_DAYS, STORAGE_KEYS } from "./config";
+import { daysAgo, type Fields } from "./extract";
+
+export interface Worker {
+  name: string;
+  trade: string;
+  pin: string;
+  created_at: string;
+  demo?: boolean;
+}
+
+export type EntryStatus = "complete" | "incomplete";
+
+export interface Entry extends Fields {
+  id: string;
+  created_at: string;
+  transcript: string;
+  status: EntryStatus;
+  prev_hash: string;
+  hash: string;
+}
+
+export const GENESIS_HASH = "0".repeat(64);
+
+// ---------- storage (always wrapped: private mode / quota / SSR) ----------
+function read<T>(key: string, fallback: T): T {
+  try {
+    if (typeof window === "undefined") return fallback;
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key: string, value: unknown): boolean {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const loadWorker = () => read<Worker | null>(STORAGE_KEYS.worker, null);
+export const saveWorker = (w: Worker) => write(STORAGE_KEYS.worker, w);
+export const loadEntries = () => read<Entry[]>(STORAGE_KEYS.entries, []);
+export const saveEntries = (e: Entry[]) => write(STORAGE_KEYS.entries, e);
+
+export function clearAll(): void {
+  try {
+    window.localStorage.removeItem(STORAGE_KEYS.worker);
+    window.localStorage.removeItem(STORAGE_KEYS.entries);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+// ---------- hashing ----------
+export async function sha256Hex(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text);
+  const subtle = globalThis.crypto?.subtle;
+  if (subtle) {
+    const buf = await subtle.digest("SHA-256", bytes);
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return sha256Fallback(bytes); // crypto.subtle is missing on plain-http LAN addresses
+}
+
+/** Minimal pure-JS SHA-256 used only when Web Crypto is unavailable. */
+export function sha256Fallback(bytes: Uint8Array): string {
+  const K: number[] = [];
+  const H: number[] = [];
+  let n = 2;
+  while (K.length < 64) {
+    let prime = true;
+    for (let d = 2; d * d <= n; d++) if (n % d === 0) prime = false;
+    if (prime) {
+      if (H.length < 8) H.push((Math.pow(n, 1 / 2) * 2 ** 32) | 0);
+      K.push((Math.pow(n, 1 / 3) * 2 ** 32) | 0);
+    }
+    n++;
+  }
+  const len = bytes.length;
+  const padded = new Uint8Array(((len + 9 + 63) >> 6) << 6);
+  padded.set(bytes);
+  padded[len] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(padded.length - 8, Math.floor((len * 8) / 2 ** 32));
+  view.setUint32(padded.length - 4, (len * 8) >>> 0);
+  const rotr = (x: number, r: number) => (x >>> r) | (x << (32 - r));
+  const w = new Array<number>(64);
+  for (let off = 0; off < padded.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => (H[i] = (H[i] + v) | 0));
+  }
+  return H.map((v) => (v >>> 0).toString(16).padStart(8, "0")).join("");
+}
+
+function hashPayload(e: Omit<Entry, "hash">): string {
+  // fixed key order so the same entry always hashes the same
+  return JSON.stringify([
+    e.id, e.created_at, e.date, e.employer_name, e.site, e.hours, e.agreed_rate_inr,
+    e.advance_inr, e.paid_inr, e.coworkers, e.transcript, e.status, e.prev_hash,
+  ]);
+}
+
+export function statusOf(f: Fields): EntryStatus {
+  return f.hours !== null && f.agreed_rate_inr !== null ? "complete" : "incomplete";
+}
+
+export function newId(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+export async function makeEntry(fields: Fields, transcript: string, prevHash: string, createdAt = new Date()): Promise<Entry> {
+  const base: Omit<Entry, "hash"> = {
+    ...fields,
+    id: newId(),
+    created_at: createdAt.toISOString(),
+    transcript,
+    status: statusOf(fields),
+    prev_hash: prevHash,
+  };
+  return { ...base, hash: await sha256Hex(hashPayload(base)) };
+}
+
+/** Append to the chain and persist. Returns the saved entry, or null if storage failed. */
+export async function addEntry(fields: Fields, transcript: string): Promise<Entry | null> {
+  const entries = loadEntries();
+  const prev = entries.length ? entries[entries.length - 1].hash : GENESIS_HASH;
+  const entry = await makeEntry(fields, transcript, prev);
+  return saveEntries([...entries, entry]) ? entry : null;
+}
+
+/** Index of the first broken link, or -1 if the whole chain is intact. */
+export async function verifyChain(entries: Entry[]): Promise<number> {
+  let prev = GENESIS_HASH;
+  for (let i = 0; i < entries.length; i++) {
+    const { hash, ...rest } = entries[i];
+    if (rest.prev_hash !== prev || (await sha256Hex(hashPayload(rest))) !== hash) return i;
+    prev = hash;
+  }
+  return -1;
+}
+
+// ---------- money ----------
+/**
+ * FIFO settlement per employer: advances/payments pay off the oldest unpaid days first.
+ * Returns the amount still unpaid for each entry id.
+ */
+export function settle(entries: Entry[]): Map<string, number> {
+  const remaining = new Map<string, number>();
+  const byEmployer = new Map<string, Entry[]>();
+  for (const e of entries) {
+    const k = e.employer_name ?? "?";
+    byEmployer.set(k, [...(byEmployer.get(k) ?? []), e]);
+  }
+  for (const list of byEmployer.values()) {
+    list.sort((a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at));
+    const queue: string[] = [];
+    let credit = 0;
+    for (const e of list) {
+      let rem = e.agreed_rate_inr ?? 0;
+      const take = Math.min(credit, rem);
+      credit -= take;
+      rem -= take;
+      remaining.set(e.id, rem);
+      if (rem > 0) queue.push(e.id);
+      let money = (e.advance_inr ?? 0) + (e.paid_inr ?? 0);
+      while (money > 0 && queue.length) {
+        const id = queue[0];
+        const r = remaining.get(id)!;
+        const pay = Math.min(money, r);
+        remaining.set(id, r - pay);
+        money -= pay;
+        if (r - pay === 0) queue.shift();
+      }
+      credit += money;
+    }
+  }
+  return remaining;
+}
+
+export type DayStatus = "paid" | "owed" | "incomplete" | "none";
+
+export function dayStatuses(entries: Entry[]): Map<string, DayStatus> {
+  const rem = settle(entries);
+  const out = new Map<string, DayStatus>();
+  for (const e of entries) {
+    const prev = out.get(e.date);
+    const s: DayStatus = e.status === "incomplete" ? "incomplete" : (rem.get(e.id) ?? 0) > 0 ? "owed" : "paid";
+    // worst status wins for a day with several entries
+    const rank = { none: 0, paid: 1, owed: 2, incomplete: 3 };
+    if (!prev || rank[s] > rank[prev]) out.set(e.date, s);
+  }
+  return out;
+}
+
+export interface Totals {
+  days: number;
+  earned: number;
+  received: number;
+  owed: number;
+}
+
+export function totals(entries: Entry[]): Totals {
+  const rem = settle(entries);
+  return {
+    days: new Set(entries.map((e) => e.date)).size,
+    earned: entries.reduce((s, e) => s + (e.agreed_rate_inr ?? 0), 0),
+    received: entries.reduce((s, e) => s + (e.advance_inr ?? 0) + (e.paid_inr ?? 0), 0),
+    owed: [...rem.values()].reduce((s, v) => s + v, 0),
+  };
+}
+
+// ---------- helpers fed back into the extractor ----------
+export function knownNames(entries: Entry[]): string[] {
+  const names = new Set<string>();
+  for (const e of entries) {
+    if (e.status !== "complete") continue;
+    if (e.employer_name) names.add(e.employer_name);
+    e.coworkers.forEach((c) => names.add(c));
+  }
+  return [...names];
+}
+
+export function siteFor(entries: Entry[], employer: string): string | null {
+  for (let i = entries.length - 1; i >= 0; i--) if (entries[i].employer_name === employer && entries[i].site) return entries[i].site;
+  return null;
+}
+
+export function usualRate(entries: Entry[]): number | null {
+  const rates = entries.map((e) => e.agreed_rate_inr).filter((r): r is number => r !== null).sort((a, b) => a - b);
+  return rates.length ? rates[Math.floor(rates.length / 2)] : null;
+}
+
+export function entriesInWindow(entries: Entry[], days: number, now = new Date()): Entry[] {
+  const from = daysAgo(days - 1, now);
+  const to = daysAgo(0, now);
+  return entries.filter((e) => e.date >= from && e.date <= to);
+}
+
+export function certificateEntries(entries: Entry[], now = new Date()): Entry[] {
+  return entriesInWindow(entries, CERT_WINDOW_DAYS, now).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function loggedDays(entries: Entry[], now = new Date()): number {
+  return new Set(certificateEntries(entries, now).map((e) => e.date)).size;
+}

@@ -1,0 +1,148 @@
+"use client";
+
+import { useRef, useState } from "react";
+import MicButton from "./MicButton";
+import TapKeypad from "./TapKeypad";
+import { listen, speak, type ListenHandle } from "@/lib/voice";
+import { P } from "@/lib/phrases";
+import { tokenize } from "@/lib/numbers";
+import { saveWorker, type Worker } from "@/lib/ledger";
+
+const TRADES = [
+  { icon: "🧱", label: "बेलदार (Beldar)", words: ["beldar", "बेलदार", "mazdoor", "मजदूर", "मज़दूर", "labour"] },
+  { icon: "👷", label: "मिस्त्री (Mistri)", words: ["mistri", "मिस्त्री", "mason"] },
+  { icon: "🎨", label: "पेंटर (Painter)", words: ["painter", "पेंटर", "rang", "रंग"] },
+  { icon: "🪵", label: "बढ़ई (Carpenter)", words: ["carpenter", "badhai", "बढ़ई", "बढई"] },
+  { icon: "🔌", label: "बिजली (Electrician)", words: ["electrician", "bijli", "बिजली", "इलेक्ट्रीशियन"] },
+  { icon: "🏠", label: "घरेलू काम (Domestic)", words: ["gharelu", "घरेलू", "safai", "सफाई", "बर्तन", "jhadu", "domestic"] },
+  { icon: "🚧", label: "नाका मज़दूर (Naka)", words: ["naka", "नाका", "chowk", "चौक"] },
+];
+const NAME_FILLER = new Set(["mera", "meri", "naam", "hai", "main", "hoon", "hu", "my", "name", "is", "i", "am"]);
+
+type Step = "start" | "name" | "trade" | "pin";
+
+export default function Onboarding({ useSarvam, onDone }: { useSarvam: boolean; onDone: (w: Worker) => void }) {
+  const [step, setStep] = useState<Step>("start");
+  const [name, setName] = useState("");
+  const [trade, setTrade] = useState("");
+  const [pin, setPin] = useState("");
+  const [listening, setListening] = useState(false);
+  const [level, setLevel] = useState(0);
+  const [caption, setCaption] = useState("");
+  const handle = useRef<ListenHandle | null>(null);
+
+  async function ask(line: string, onText: (t: string) => void) {
+    setCaption(line);
+    await speak(line, { useSarvam });
+    setListening(true);
+    handle.current = listen({ useSarvam, onLevel: setLevel, onInterim: onText });
+    const r = await handle.current.result;
+    setListening(false);
+    if (r.transcript) onText(r.transcript);
+    else if (r.error) setCaption(r.error === "no-speech-api" ? P.noSpeechApi.hi : P.micDenied.hi);
+  }
+
+  const cleanName = (t: string) =>
+    tokenize(t)
+      .filter((x) => !NAME_FILLER.has(x.norm))
+      .map((x) => (/^[a-z]/.test(x.raw) ? x.raw[0].toUpperCase() + x.raw.slice(1) : x.raw))
+      .join(" ");
+  const matchTrade = (t: string) => {
+    const low = t.toLowerCase();
+    return TRADES.find((tr) => tr.words.some((w) => low.includes(w)))?.label ?? t;
+  };
+  const askName = () => void ask(P.askName.hi, (t) => setName(cleanName(t)));
+  const askTrade = () => void ask(P.askTrade.hi, (t) => setTrade(matchTrade(t)));
+
+  const goTrade = () => {
+    handle.current?.stop();
+    setStep("trade");
+    askTrade();
+  };
+  const goPin = () => {
+    handle.current?.stop();
+    setStep("pin");
+    setCaption(P.askPin.hi);
+    void speak(P.askPin.hi, { useSarvam });
+  };
+  const finish = () => {
+    const w: Worker = { name: name.trim(), trade: trade.trim(), pin, created_at: new Date().toISOString() };
+    saveWorker(w);
+    void speak(P.welcome(w.name).hi, { useSarvam });
+    onDone(w);
+  };
+
+  const big = "w-full rounded-2xl bg-leaf py-4 text-2xl font-bold text-white disabled:opacity-40";
+
+  return (
+    <div className="space-y-5 py-6">
+      {caption && <p className="rounded-2xl bg-white p-3 text-center text-xl font-semibold shadow" aria-live="polite">🔊 {caption}</p>}
+
+      {step === "start" && (
+        <button
+          type="button"
+          onClick={() => {
+            setStep("name");
+            askName();
+          }}
+          className="w-full rounded-3xl bg-saffron py-8 text-3xl font-bold text-white shadow-lg"
+        >
+          ▶ शुरू करें (Start)
+        </button>
+      )}
+
+      {step === "name" && (
+        <div className="space-y-4">
+          <MicButton size="md" state={listening ? "listening" : "idle"} level={level} onClick={() => (listening ? handle.current?.stop() : askName())} />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="👤 नाम (Name)"
+            aria-label="नाम (name)"
+            className="w-full rounded-2xl border-2 p-4 text-2xl"
+          />
+          <button type="button" disabled={!name.trim()} onClick={goTrade} className={big}>
+            ✔ आगे
+          </button>
+        </div>
+      )}
+
+      {step === "trade" && (
+        <div className="space-y-4">
+          <MicButton size="md" state={listening ? "listening" : "idle"} level={level} onClick={() => (listening ? handle.current?.stop() : askTrade())} />
+          <div className="grid grid-cols-2 gap-2">
+            {TRADES.map((t) => (
+              <button
+                key={t.label}
+                type="button"
+                onClick={() => setTrade(t.label)}
+                className={`rounded-2xl p-3 text-left shadow ${trade === t.label ? "bg-saffron text-white" : "bg-white"}`}
+              >
+                <span className="text-3xl" aria-hidden>{t.icon}</span> <span className="font-semibold">{t.label}</span>
+              </button>
+            ))}
+          </div>
+          <input
+            value={trade}
+            onChange={(e) => setTrade(e.target.value)}
+            placeholder="🔨 काम (Trade)"
+            aria-label="काम (trade)"
+            className="w-full rounded-2xl border-2 p-4 text-xl"
+          />
+          <button type="button" disabled={!trade.trim()} onClick={goPin} className={big}>
+            ✔ आगे
+          </button>
+        </div>
+      )}
+
+      {step === "pin" && (
+        <div className="space-y-4">
+          <TapKeypad value={pin} onChange={setPin} maxLength={4} mask label="🔒 4 अंक का पिन (4-digit PIN)" />
+          <button type="button" disabled={pin.length !== 4} onClick={finish} className={big}>
+            ✔ पूरा
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
