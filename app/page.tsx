@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import MicButton from "@/components/MicButton";
-import { UsersIcon, AbacusIcon, BookIcon, CheckIcon, CrossIcon, FlaskIcon, GearIcon, HandIcon, HandshakeIcon, ScrollIcon } from "@/components/Icons";
+import ProgressRing from "@/components/ProgressRing";
+import { RECORD_DAYS_REQUIRED } from "@/lib/config";
+import { ArrowIcon, PlusIcon, TrashIcon, UsersIcon, AbacusIcon, BookIcon, CheckIcon, CrossIcon, FlaskIcon, GearIcon, HandIcon, HandshakeIcon, ScrollIcon } from "@/components/Icons";
 import EntryCard from "@/components/EntryCard";
 import SlotChips from "@/components/SlotChips";
 import Hud, { type HudMetrics } from "@/components/Hud";
@@ -720,6 +722,7 @@ export default function Home() {
   if (!mounted) return <main className="mx-auto min-h-screen max-w-md p-4" />;
 
   const today = isoDate(new Date());
+  const proof = proofStatus(live(entries));
   const todayEntries = live(entries).filter((e) => e.date === today && (e.kind ?? "work") === "work");
   const employers = [...new Set(live(entries).map((e) => e.employer_name).filter((n): n is string => !!n))].slice(-4);
   const micState = talk.listening ? "listening" : speaking ? "speaking" : busy && !buttons ? "busy" : "idle";
@@ -754,7 +757,7 @@ export default function Home() {
         </div>
       </header>
 
-      {!voiceOK && <p className="rounded-2xl bg-red-100 p-3 text-center font-semibold text-red-800" role="alert">🚫 {P.noSpeechApi.hi}</p>}
+      {!voiceOK && <p className="rounded-2xl bg-red-100 p-3 text-center font-semibold text-red-800" role="alert">{P.noSpeechApi.hi}</p>}
 
       {!worker ? (
         <>
@@ -765,7 +768,7 @@ export default function Home() {
               <p className="text-xs text-gray-600">Give this code to a union saathi. It restores everything for 30 days; after that the data is deleted for good.</p>
               <p className="select-all font-mono text-3xl font-black tracking-widest">{restoreCode}</p>
               <p className="text-xs font-semibold text-red-700">यह कोड दोबारा नहीं दिखेगा · shown only once</p>
-              <button type="button" onClick={() => setRestoreCode(null)} className="w-full rounded-2xl bg-gray-800 py-3 font-bold text-white">✔ लिख लिया (written down)</button>
+              <button type="button" onClick={() => setRestoreCode(null)} className="w-full rounded-2xl bg-gray-800 py-3 font-bold text-white">लिख लिया (written down)</button>
             </section>
           )}
           {!restoreCode && loadTrash().length > 0 && (
@@ -782,13 +785,13 @@ export default function Home() {
                   void say(P.restored);
                 }}
               >
-                <label htmlFor="restore" className="font-bold">🔑 वापस लाने का कोड · Restore code</label>
+                <label htmlFor="restore" className="font-bold">वापस लाने का कोड · Restore code</label>
                 <input id="restore" value={restoreForm.code} onChange={(ev) => setRestoreForm({ code: ev.target.value, msg: null })} autoComplete="off" className="w-full rounded-2xl border-2 p-3 text-center font-mono text-2xl uppercase tracking-widest" />
                 {restoreForm.msg && <p role="alert" className="font-semibold text-red-700">{restoreForm.msg}</p>}
                 <button type="submit" className="w-full rounded-2xl bg-emerald-600 py-3 font-bold text-white">वापस लाओ (restore)</button>
               </form>
             ) : (
-              <button type="button" onClick={() => setRestoreForm({ code: "", msg: null })} className="mx-auto block text-sm text-sky-800 underline">🔑 कोड से पुराना हिसाब वापस लाओ (restore)</button>
+              <button type="button" onClick={() => setRestoreForm({ code: "", msg: null })} className="mx-auto block text-sm text-sky-800 underline">कोड से पुराना हिसाब वापस लाओ (restore)</button>
             )
           )}
           <Onboarding useSarvam={providers.sarvam} serverTTS={serverVoice(providers)} onDone={(w) => { setWorker(w); workerRef.current = w; }} />
@@ -798,7 +801,7 @@ export default function Home() {
         <>
           {settings !== "closed" && (
             <section className="space-y-3 rounded-3xl bg-white p-4 shadow">
-              <p>👤 {worker.name} · {worker.trade}</p>
+              <p>{worker.name} · {worker.trade}</p>
               <p className="text-xs text-gray-500">
                 न्यूनतम मज़दूरी · {STATE_WAGE.state} ({STATE_WAGE.skill}):{" "}
                 {STATE_WAGE.verified_on ? `₹${formatINR(STATE_WAGE.rupees_per_day)} · ${STATE_WAGE.source_url} · लागू ${STATE_WAGE.effective_from} · जाँचा ${STATE_WAGE.verified_on}` : "अभी जाँचा नहीं गया (not yet verified) — config/states/DL.json"}
@@ -822,10 +825,10 @@ export default function Home() {
               {settings === "open" && (
                 member ? (
                   <div className="space-y-2 rounded-2xl bg-orange-50 p-3">
-                    <input value={member.name} onChange={(ev) => setMember({ ...member, name: ev.target.value })} placeholder="👤 नाम (e.g. Sunita)" aria-label="नाम (name)" className="w-full rounded-2xl border-2 p-3 text-xl" />
-                    <TapKeypad value={member.pin} onChange={(v) => setMember({ ...member, pin: v })} maxLength={4} mask label="🔒 उनका पिन (their PIN, keypad only)" />
+                    <input value={member.name} onChange={(ev) => setMember({ ...member, name: ev.target.value })} placeholder="नाम (e.g. Sunita)" aria-label="नाम (name)" className="w-full rounded-2xl border-2 p-3 text-xl" />
+                    <TapKeypad value={member.pin} onChange={(v) => setMember({ ...member, pin: v })} maxLength={4} mask label="उनका पिन (their PIN, keypad only)" />
                     <div className="flex gap-2">
-                      <button type="button" onClick={() => setMember(null)} className="flex-1 rounded-2xl bg-gray-100 py-3">✖</button>
+                      <button type="button" onClick={() => setMember(null)} className="flex-1 rounded-2xl bg-gray-100 py-3" aria-label="रद्द (cancel)"><CrossIcon className="mx-auto h-5 w-5" /></button>
                       <button
                         type="button"
                         disabled={!member.name.trim() || member.pin.length !== 4}
@@ -835,33 +838,33 @@ export default function Home() {
                         }}
                         className="flex-[2] rounded-2xl bg-emerald-600 py-3 font-bold text-white disabled:opacity-40"
                       >
-                        ✔ जोड़ो (add)
+                        जोड़ो (add)
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <button type="button" onClick={() => setMember({ name: "", pin: "" })} className="w-full rounded-2xl bg-orange-100 py-3 font-bold">➕ घर का सदस्य जोड़ें (add household member)</button>
+                  <button type="button" onClick={() => setMember({ name: "", pin: "" })} className="w-full rounded-2xl bg-orange-100 py-3 font-bold"><PlusIcon className="mr-1 inline h-5 w-5" />घर का सदस्य जोड़ें (add household member)</button>
                 )
               )}
               {settings === "open" && (
                 <button type="button" onClick={() => setSettings("confirm1")} className="w-full rounded-2xl bg-red-100 py-3 font-bold text-red-800">
-                  🗑 सब मिटाओ (Delete all data)
+                  <TrashIcon className="mr-1 inline h-5 w-5" />सब मिटाओ (Delete all data)
                 </button>
               )}
               {settings === "confirm1" && (
                 <div className="space-y-2">
-                  <p className="font-bold text-red-700">⚠️ पक्का? सारा हिसाब मिट जाएगा।</p>
+                  <p className="font-bold text-red-700">पक्का? सारा हिसाब मिट जाएगा।</p>
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => setSettings("open")} className="flex-1 rounded-2xl bg-gray-100 py-3">✖ नहीं</button>
+                    <button type="button" onClick={() => setSettings("open")} className="flex-1 rounded-2xl bg-gray-100 py-3">नहीं</button>
                     <button type="button" onClick={() => setSettings("confirm2")} className="flex-1 rounded-2xl bg-red-600 py-3 font-bold text-white">हाँ, आगे</button>
                   </div>
                 </div>
               )}
               {settings === "confirm2" && (
                 <div className="space-y-2">
-                  <TapKeypad value={pin} onChange={setPin} maxLength={4} mask label={`🔒 पिन डालकर पक्का करें${worker.demo ? " (demo PIN 1234)" : ""}`} />
+                  <TapKeypad value={pin} onChange={setPin} maxLength={4} mask label={`पिन डालकर पक्का करें${worker.demo ? " (demo PIN 1234)" : ""}`} />
                   <button type="button" disabled={pin.length !== 4} onClick={wipe} className="w-full rounded-2xl bg-red-600 py-3 font-bold text-white disabled:opacity-40">
-                    🗑 सब मिटाओ
+                    सब मिटाओ
                   </button>
                 </div>
               )}
@@ -878,8 +881,8 @@ export default function Home() {
           {switcher && (
             <section className="space-y-3 rounded-3xl bg-white p-4 shadow-lg">
               <div className="flex items-center justify-between">
-                <p className="font-bold">👥 किसका खाता? (whose record)</p>
-                <button type="button" onClick={() => setSwitcher(null)} aria-label="बंद करें (close)" className="text-xl">✖</button>
+                <p className="font-bold">किसका खाता? (whose record)</p>
+                <button type="button" onClick={() => setSwitcher(null)} aria-label="बंद करें (close)" className="grid h-9 w-9 place-items-center rounded-full border border-gray-200 text-sky-800"><CrossIcon className="h-4 w-4" /></button>
               </div>
               <div className="flex flex-wrap gap-2">
                 {people(loadWorker() ?? worker, loadProfiles()).map((p) => (
@@ -890,7 +893,7 @@ export default function Home() {
               </div>
               {switcher.target && (() => {
                 const p = people(loadWorker() ?? worker, loadProfiles()).find((x) => x.id === switcher.target);
-                return <TapKeypad value={switcher.pin} onChange={tryPin} maxLength={4} mask label={`🔒 ${p?.name ?? ""} का पिन${p?.demo ? ` (demo PIN ${p.pin})` : ""}`} />;
+                return <TapKeypad value={switcher.pin} onChange={tryPin} maxLength={4} mask label={`${p?.name ?? ""} का पिन${p?.demo ? ` (demo PIN ${p.pin})` : ""}`} />;
               })()}
             </section>
           )}
@@ -898,8 +901,8 @@ export default function Home() {
           {saathi && (
             <section className="space-y-2 rounded-3xl bg-white p-4 text-center shadow-lg">
               <div className="flex items-center justify-between">
-                <p className="font-bold">👥 साथी की पुष्टि · {saathi.name}</p>
-                <button type="button" onClick={() => setSaathi(null)} aria-label="बंद करें (close)" className="text-xl">✖</button>
+                <p className="font-bold">साथी की पुष्टि · {saathi.name}</p>
+                <button type="button" onClick={() => setSaathi(null)} aria-label="बंद करें (close)" className="grid h-9 w-9 place-items-center rounded-full border border-gray-200 text-sky-800"><CrossIcon className="h-4 w-4" /></button>
               </div>
               {saathi.status === "waiting" && (
                 <>
@@ -940,12 +943,12 @@ export default function Home() {
                     <button type="button" onClick={() => push({ kind: "button", v: "no" })} aria-label="नहीं, गलत है (No)" className="tile grid flex-1 place-items-center bg-red-600 !py-5 !text-white"><CrossIcon className="h-9 w-9" /></button>
                     <button type="button" onClick={() => push({ kind: "button", v: "yes" })} aria-label="हाँ, सही है (Yes)" className="tile tile-leaf grid flex-[2] place-items-center !py-5"><CheckIcon className="h-10 w-10" /></button>
                   </div>
-                  <button type="button" onClick={() => push({ kind: "button", v: "cancel" })} className="text-sm text-gray-600 underline">🗑 छोड़ो (discard)</button>
+                  <button type="button" onClick={() => push({ kind: "button", v: "cancel" })} className="text-sm text-gray-600 underline">छोड़ो (discard)</button>
                 </div>
               )}
               {buttons === "which" && (
                 <div className="flex gap-3">
-                  <button type="button" onClick={() => push({ kind: "button", v: "advance_inr" })} className="flex-1 rounded-3xl bg-white py-4 text-xl font-bold shadow">💵 एडवांस</button>
+                  <button type="button" onClick={() => push({ kind: "button", v: "advance_inr" })} className="flex-1 rounded-3xl bg-white py-4 text-xl font-bold shadow">एडवांस</button>
                   <button type="button" onClick={() => push({ kind: "button", v: "agreed_rate_inr" })} className="flex-1 rounded-3xl bg-white py-4 text-xl font-bold shadow">₹ रेट</button>
                 </div>
               )}
@@ -966,11 +969,11 @@ export default function Home() {
             <section className="space-y-3 rounded-3xl bg-white p-4 shadow-lg" aria-live="polite">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xl font-bold">🤝 ठेकेदार का हिसाब — बोलिए</p>
-                  <p className="text-sm text-gray-600">{reconcile.employer} · फ़ोन उन्हें दीजिए, वे 🎤 दबाकर बोलें। उनकी आवाज़ सेव नहीं होती। (Their voice is not saved.)</p>
+                  <p className="font-serif text-xl font-extrabold text-ink">ठेकेदार का हिसाब — बोलिए</p>
+                  <p className="text-sm text-gray-600">{reconcile.employer} · फ़ोन उन्हें दीजिए, वे माइक दबाकर बोलें। उनकी आवाज़ सेव नहीं होती। (Their voice is not saved.)</p>
                 </div>
-                <button type="button" aria-label="बंद करो (close)" className="text-2xl"
-                  onClick={() => (flowBusy.current ? push({ kind: "button", v: "cancel" }) : setReconcile(null))}>✖</button>
+                <button type="button" aria-label="बंद करो (close)" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gray-200 text-sky-800"
+                  onClick={() => (flowBusy.current ? push({ kind: "button", v: "cancel" }) : setReconcile(null))}><CrossIcon className="h-4 w-4" /></button>
               </div>
               {reconcile.cmp && (
                 <>
@@ -999,19 +1002,19 @@ export default function Home() {
                   </table>
                   {reconcile.cmp.disputed.map((d) => (
                     <p key={d.date} className="rounded-xl bg-orange-50 p-2 text-sm">
-                      📅 {d.date.split("-").reverse().join("/")}: {d.band ? `${bandWords(d.band)} · ${BAND_LABEL[d.band].en}` : "आपके रिकॉर्ड में भी नहीं · not in your record"}
-                      {d.saathi.length > 0 && ` · 👥 ${d.saathi.join(", ")}`}
+                      {d.date.split("-").reverse().join("/")}: {d.band ? `${bandWords(d.band)} · ${BAND_LABEL[d.band].en}` : "आपके रिकॉर्ड में भी नहीं · not in your record"}
+                      {d.saathi.length > 0 && ` · ${d.saathi.join(", ")}`}
                     </p>
                   ))}
                   <p className="text-xs text-gray-500">
-                    🧾 {reconcile.cmp.sameDay} दिन उसी दिन दर्ज{reconcile.cmp.saathi.map((s) => ` · ${s.days} दिन ${s.name} ने पुष्टि की`).join("")}
+                    {reconcile.cmp.sameDay} दिन उसी दिन दर्ज{reconcile.cmp.saathi.map((s) => ` · ${s.days} दिन ${s.name} ने पुष्टि की`).join("")}
                   </p>
                 </>
               )}
               {buttons === "union" && (
                 <div className="flex gap-3">
-                  <button type="button" onClick={() => push({ kind: "button", v: "no" })} className="flex-1 rounded-3xl bg-gray-100 py-4 text-xl">✖ नहीं</button>
-                  <button type="button" onClick={() => push({ kind: "button", v: "yes" })} className="flex-[2] rounded-3xl bg-emerald-600 py-4 text-xl font-bold text-white">🪪 यूनियन को दिखाओ</button>
+                  <button type="button" onClick={() => push({ kind: "button", v: "no" })} className="flex-1 rounded-3xl bg-gray-100 py-4 text-xl">नहीं</button>
+                  <button type="button" onClick={() => push({ kind: "button", v: "yes" })} className="flex-[2] rounded-3xl bg-emerald-600 py-4 text-xl font-bold text-white">यूनियन को दिखाओ</button>
                 </div>
               )}
             </section>
@@ -1020,17 +1023,33 @@ export default function Home() {
           {hisaab && (
             <section className="grid grid-cols-3 gap-2 rounded-3xl bg-white p-4 text-center shadow-lg">
               <p className="col-span-3 text-sm text-gray-600">पिछले 7 दिन · {formatINR(hisaab.days)} दिन काम</p>
-              <div><p className="text-xs">💰 बनता है</p><p className="text-2xl font-bold">₹{formatINR(hisaab.earned)}</p></div>
-              <div><p className="text-xs">🍞 खर्ची</p><p className="text-2xl font-bold text-green-700">₹{formatINR(hisaab.kharchi)}</p></div>
-              <div><p className="text-xs">⏳ कुल बाकी</p><p className="text-2xl font-bold text-red-600">₹{formatINR(hisaab.owed)}</p></div>
+              <div><p className="text-xs">बनता है</p><p className="text-2xl font-bold">₹{formatINR(hisaab.earned)}</p></div>
+              <div><p className="text-xs">खर्ची</p><p className="text-2xl font-bold text-green-700">₹{formatINR(hisaab.kharchi)}</p></div>
+              <div><p className="text-xs">कुल बाकी</p><p className="text-2xl font-bold text-red-600">₹{formatINR(hisaab.owed)}</p></div>
               {hisaab.lowRateEmployers.map((e) => (
                 <div key={e} className="col-span-3 rounded-xl bg-red-50 p-2 text-sm font-semibold text-red-700">
-                  <p>⚠️ {wageWarning(e).hi}</p>
+                  <p>{wageWarning(e).hi}</p>
                   {wageWarning(e).source && <p className="text-xs font-normal">स्रोत (source): {wageWarning(e).source}</p>}
                 </div>
               ))}
             </section>
           )}
+
+          <section className="rounded-3xl bg-white p-4">
+            <div className="flex items-center gap-4">
+              <ProgressRing days={proof.days} goal={RECORD_DAYS_REQUIRED} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[0.7rem] uppercase tracking-widest text-gray-500">सबूत की तैयारी · Proof progress</p>
+                <p className="mt-1 font-serif text-xl font-extrabold leading-tight text-ink">
+                  {proof.ready ? "सबूत तैयार है" : `${proof.needed} दिन और`}
+                </p>
+                <p className="mt-1 text-sm text-gray-600">
+                  {proof.ready ? "Your Work Record can be sent to a union." : `${proof.needed} more days to reach ${RECORD_DAYS_REQUIRED}, the number a welfare board asks for.`}
+                </p>
+                <Link href="/record" className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-sky-800 underline decoration-dotted underline-offset-4">काम का रिकॉर्ड देखें <ArrowIcon className="h-4 w-4" /></Link>
+              </div>
+            </div>
+          </section>
 
           <section className="rounded-3xl bg-white p-4">
             <p className="mb-1 text-xs uppercase tracking-widest text-gray-500">आज · Today</p>

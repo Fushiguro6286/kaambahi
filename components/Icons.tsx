@@ -69,3 +69,34 @@ export const CheckIcon = ({ className }: P) => (
 export const CrossIcon = ({ className }: P) => (
   <svg {...base} strokeWidth={2.6} className={className}><path d="M6 6l12 12M18 6 6 18" /></svg>
 );
+
+export const PrintIcon = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M7 9V3.5h10V9M7 17H4.5v-6.5a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5V17H17M7 14h10v6.5H7z" /></svg>
+);
+export const SealIcon = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M12 3l2.2 1.6 2.7-.2 1 2.5 2.3 1.5-.8 2.6.8 2.6-2.3 1.5-1 2.5-2.7-.2L12 21l-2.2-1.6-2.7.2-1-2.5-2.3-1.5.8-2.6-.8-2.6 2.3-1.5 1-2.5 2.7.2L12 3Z" /><path d="m8.8 12.2 2.2 2.2 4.2-4.4" /></svg>
+);
+export const PlusIcon = ({ className }: P) => (
+  <svg {...base} strokeWidth={2.2} className={className}><path d="M12 5v14M5 12h14" /></svg>
+);
+export const TrashIcon = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5" /></svg>
+);
+export const KeyIcon = ({ className }: P) => (
+  <svg {...base} className={className}><circle cx="8" cy="15" r="3.5" /><path d="M10.5 12.5 19 4M16 7l2.5 2.5M13.5 9.5 15.5 11.5" /></svg>
+);
+export const WarnIcon = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M12 4 2.8 19.5h18.4L12 4ZM12 10v4.5M12 17v.2" /></svg>
+);
+export const HomeIcon = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5.5h4V20" /></svg>
+);
+export const LockIcon = ({ className }: P) => (
+  <svg {...base} className={className}><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>
+);
+export const PlayIcon = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor" /></svg>
+);
+export const ArrowIcon = ({ className }: P) => (
+  <svg {...base} strokeWidth={2.2} className={className}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+);

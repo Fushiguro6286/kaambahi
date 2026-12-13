@@ -47,7 +47,7 @@ export default function Calendar({ month, statuses, tampered, selected, onSelect
               aria-label={`${d} ${tampered?.has(d) ? "tampered" : statuses.get(d) ?? "none"}`}
               className={`day-cell aspect-square text-sm font-semibold ${tampered?.has(d) ? "animate-pulse bg-red-700 text-white" : COLORS[statuses.get(d) ?? "none"]} ${selected === d ? "ring-4 ring-sky-300" : ""} ${d === today ? "outline outline-2 outline-offset-2 outline-sky-800" : ""}`}
             >
-              {tampered?.has(d) ? "⚠" : ""}{Number(d.slice(8))}
+              {tampered?.has(d) ? "!" : ""}{Number(d.slice(8))}
             </button>
           ) : (
             <div key={`x${i}`} />
@@ -59,7 +59,7 @@ export default function Calendar({ month, statuses, tampered, selected, onSelect
         <span><span className="inline-block h-3 w-3 rounded-sm bg-red-500" /> बाकी है</span>
         <span><span className="inline-block h-3 w-3 rounded-sm bg-amber-400" /> अधूरा</span>
         <span><span className="inline-block h-3 w-3 rounded-sm border border-dashed border-gray-400" /> दर्ज नहीं</span>
-        {!!tampered?.size && <span className="font-bold text-red-700"><span className="inline-block h-3 w-3 rounded bg-red-700" /> ⚠ बदला गया</span>}
+        {!!tampered?.size && <span className="font-bold text-red-700"><span className="inline-block h-3 w-3 rounded bg-red-700" /> बदला गया</span>}
       </div>
     </div>
   );

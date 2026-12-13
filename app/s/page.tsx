@@ -1,4 +1,5 @@
 "use client";
+import { CheckIcon, CrossIcon, PlayIcon } from "@/components/Icons";
 
 import { useEffect, useState } from "react";
 import { serverVoice, useProviders } from "@/components/ProviderBadge";
@@ -69,15 +70,15 @@ export default function SaathiPage() {
           </p>
           <p className="text-3xl font-bold">এটা কি ঠিক?</p>
           <button type="button" onClick={() => void speak(SAATHI_BN.listen, { server: serverVoice(providers), lang: "bn" })} className="mx-auto rounded-full bg-sky-600 px-6 py-3 text-xl font-bold text-white">
-            ▶ শুনুন
+            <PlayIcon className="mr-1 inline h-5 w-5" />শুনুন
           </button>
           <div className="flex gap-4">
-            <button type="button" disabled={view === "sending"} onClick={() => void answer("no")} className="flex-1 rounded-3xl bg-red-600 py-8 text-3xl font-bold text-white shadow disabled:opacity-50">❌ না</button>
-            <button type="button" disabled={view === "sending"} onClick={() => void answer("yes")} className="flex-1 rounded-3xl bg-emerald-600 py-8 text-3xl font-bold text-white shadow disabled:opacity-50">✅ হ্যাঁ</button>
+            <button type="button" disabled={view === "sending"} onClick={() => void answer("no")} className="flex-1 rounded-3xl bg-red-600 py-8 text-3xl font-bold text-white shadow disabled:opacity-50"><CrossIcon className="mx-auto mb-1 h-10 w-10" />না</button>
+            <button type="button" disabled={view === "sending"} onClick={() => void answer("yes")} className="flex-1 rounded-3xl bg-emerald-600 py-8 text-3xl font-bold text-white shadow disabled:opacity-50"><CheckIcon className="mx-auto mb-1 h-10 w-10" />হ্যাঁ</button>
           </div>
         </>
       )}
-      {view === "done" && <p className="rounded-3xl bg-white p-6 text-2xl font-bold text-emerald-700 shadow">✅ {SAATHI_BN.thanks}</p>}
+      {view === "done" && <p className="rounded-3xl bg-white p-6 text-2xl font-bold text-emerald-700 shadow"><CheckIcon className="mx-auto mb-2 h-12 w-12" />{SAATHI_BN.thanks}</p>}
       {view === "answered" && <p className="rounded-3xl bg-white p-6 text-xl shadow">উত্তর আগেই দেওয়া হয়েছে।</p>}
       {view === "expired" && <p className="rounded-3xl bg-white p-6 text-xl shadow">এই লিংকের মেয়াদ শেষ। নতুন QR চান।</p>}
       {view === "error" && <p className="rounded-3xl bg-white p-6 text-xl text-red-700 shadow">সংযোগ হয়নি, আবার চেষ্টা করুন।</p>}

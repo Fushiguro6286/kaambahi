@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import DemoKeys from "@/components/DemoKeys";
+import BottomNav from "@/components/BottomNav";
 
 // Committed woff2 files (SIL OFL, see app/fonts/OFL.txt): builds work offline and in Docker.
 // Three faces, chained in tailwind's font stack so each script falls through to its own face.
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen font-sans antialiased">
         <DemoKeys />
         {children}
+        <BottomNav />
       </body>
     </html>
   );

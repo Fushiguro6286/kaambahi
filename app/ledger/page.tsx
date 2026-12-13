@@ -123,8 +123,8 @@ function BandBadge({ entry: e }: { entry: Entry }) {
   const saathi = [...new Set(yes.map((c) => (c.reciprocal ? `${c.by} ↔︎` : c.by)))];
   return (
     <p className="flex flex-wrap gap-1 text-xs font-semibold">
-      <span className={`rounded-full px-2 py-0.5 ${b.cls}`}>🧾 {b.hi} · {b.en}</span>
-      {saathi.length > 0 && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-900">👥 {saathi.join(", ")} ने पुष्टि की</span>}
+      <span className={`rounded-full px-2 py-0.5 ${b.cls}`}>{b.hi} · {b.en}</span>
+      {saathi.length > 0 && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-900">{saathi.join(", ")} ने पुष्टि की</span>}
       {yes.length > 0 && yes.every((c) => c.reciprocal) && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700">↔︎ आपसी पुष्टि — कम गिनी जाती है (reciprocal, counts less)</span>}
       {e.demo && <span className="rounded-full bg-red-100 px-2 py-0.5 text-red-800">DEMO</span>}
     </p>
