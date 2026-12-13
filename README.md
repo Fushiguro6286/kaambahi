@@ -9,7 +9,12 @@ worker-recorded evidence for a registered union or employer to check and sign. *
 
 Pitch deck: [docs/KaamBahi-pitch-deck.pdf](docs/KaamBahi-pitch-deck.pdf)
 
-Website: [kaambahi.vercel.app/welcome](https://kaambahi.vercel.app/welcome). Phone app: open [kaambahi.vercel.app](https://kaambahi.vercel.app) in Chrome and use "Install app" / "Add to Home screen".
+**Live:**
+- **Website:** [kaambahi.vercel.app/welcome](https://kaambahi.vercel.app/welcome)
+- **App:** [kaambahi.vercel.app](https://kaambahi.vercel.app). Open it in Chrome on Android and use "Install app" / "Add to Home screen".
+- **Demo data:** [kaambahi.vercel.app/?demo=1](https://kaambahi.vercel.app/?demo=1) (log in as Sunil, PIN 1234)
+
+The Vercel site signs receipts and Work Records. The saathi QR and union review need server storage, so they run in the Docker setup below.
 
 ## The problem
 
