@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import { env } from "@/lib/env";
+import { allow, clientIp } from "@/lib/server/ratelimit";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 const SCHEMA = {
   type: "object",
@@ -28,14 +31,15 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >=
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : null);
 
 export async function POST(req: Request) {
-  const key = process.env.OPENAI_API_KEY;
+  const key = env("OPENAI_API_KEY");
   if (!key) return NextResponse.json({ error: "no-key" }, { status: 501 });
+  if (!allow(`extract:${clientIp(req)}`)) return NextResponse.json({ error: "rate-limited" }, { status: 429 });
   let transcript = "";
   let today = "";
   let knownNames: string[] = [];
   try {
     const body = (await req.json()) as { transcript?: unknown; today?: unknown; knownNames?: unknown };
-    transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 1000) : "";
+    transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 300) : "";
     today = typeof body.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : "";
     knownNames = Array.isArray(body.knownNames) ? body.knownNames.filter((n): n is string => typeof n === "string").slice(0, 50) : [];
   } catch {
@@ -48,7 +52,7 @@ export async function POST(req: Request) {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+        model: env("OPENAI_MODEL") || "gpt-4o-mini",
         temperature: 0,
         response_format: { type: "json_schema", json_schema: { name: "work_entry", strict: true, schema: SCHEMA } },
         messages: [
@@ -56,6 +60,7 @@ export async function POST(req: Request) {
           { role: "user", content: `Today is ${today}. Known names: ${knownNames.join(", ") || "none"}.\nNote: ${transcript}` },
         ],
       }),
+      signal: AbortSignal.timeout(3000),
     });
     if (!r.ok) return NextResponse.json({ error: "upstream", status: r.status }, { status: 502 });
     const data = (await r.json()) as { choices?: { message?: { content?: string } }[] };

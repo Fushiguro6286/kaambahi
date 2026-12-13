@@ -1,6 +1,7 @@
 // Rule-based extractor for spoken work notes (no-key mode).
 import { findNumbers, tokenize, type NumberSpan, type Token } from "./numbers";
-import { MAX_HOURS, MIN_WAGE_DAILY, SANITY_RATE_MULTIPLE } from "./config";
+import { MAX_HOURS, SANITY_RATE_MULTIPLE } from "./config";
+import { STATE_WAGE } from "./wage";
 
 export interface Fields {
   date: string; // YYYY-MM-DD
@@ -345,7 +346,7 @@ export function sanityCheck(f: Fields, usualRate: number | null): SanityIssue | 
     const s = f.hours >= 10 ? Math.round(f.hours / 10) : MAX_HOURS;
     return { field: "hours", heard: f.hours, suggestion: s };
   }
-  const limit = SANITY_RATE_MULTIPLE * (usualRate ?? MIN_WAGE_DAILY);
+  const limit = SANITY_RATE_MULTIPLE * (usualRate ?? STATE_WAGE.rupees_per_day);
   for (const field of ["agreed_rate_inr", "advance_inr", "paid_inr"] as const) {
     const v = f[field];
     if (v !== null && v > limit) return { field, heard: v, suggestion: Math.round(v / 10) };

@@ -8,3 +8,6 @@ coverage
 *.md
 .qodo
 .impeccable
+data
+.github
+docs

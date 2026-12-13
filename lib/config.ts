@@ -1,8 +1,7 @@
-// Example state minimum wage (unskilled, per day, INR). Edit in config for your state.
-export const MIN_WAGE_DAILY = 783;
+// State minimum wage lives in config/states/*.json (see lib/wage.ts).
 
-export const CERT_DAYS_REQUIRED = 90;
-export const CERT_WINDOW_DAYS = 365;
+export const RECORD_DAYS_REQUIRED = 90;
+export const RECORD_WINDOW_DAYS = 365;
 export const HISAAB_WINDOW_DAYS = 7;
 
 export const SILENCE_STOP_MS = 2000; // stop recording after this much silence

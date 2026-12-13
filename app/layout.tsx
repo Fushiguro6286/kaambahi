@@ -1,24 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Devanagari } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const deva = Noto_Sans_Devanagari({
-  subsets: ["devanagari", "latin"],
-  weight: ["400", "600", "700"],
-  variable: "--font-deva",
-  display: "swap",
-});
+// Committed woff2 files (SIL OFL, see app/fonts/OFL.txt): builds work offline and in Docker.
+// Three faces, chained in tailwind's font stack so each script falls through to its own face.
+const latin = localFont({ src: "./fonts/noto-sans-devanagari-latin-wght-normal.woff2", weight: "100 900", variable: "--font-latin", display: "swap" });
+const deva = localFont({ src: "./fonts/noto-sans-devanagari-devanagari-wght-normal.woff2", weight: "100 900", variable: "--font-deva", display: "swap" });
+const beng = localFont({ src: "./fonts/noto-sans-bengali-bengali-wght-normal.woff2", weight: "100 900", variable: "--font-beng", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   title: "कामबही KaamBahi — your voice is your payslip",
-  description: "Voice-first work ledger for daily-wage workers.",
+  description: "Not a khata — a saboot. A voice-first work-evidence ledger for daily-wage workers.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f97316" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="hi" className={deva.variable}>
+    <html lang="hi" className={`${latin.variable} ${deva.variable} ${beng.variable}`}>
       <body className="min-h-screen font-sans antialiased">{children}</body>
     </html>
   );

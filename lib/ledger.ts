@@ -1,5 +1,5 @@
 // Ledger storage (browser localStorage), SHA-256 hash chain, settlement and totals.
-import { CERT_WINDOW_DAYS, STORAGE_KEYS } from "./config";
+import { RECORD_WINDOW_DAYS, STORAGE_KEYS } from "./config";
 import { daysAgo, type Fields } from "./extract";
 
 export interface Worker {
@@ -253,10 +253,10 @@ export function entriesInWindow(entries: Entry[], days: number, now = new Date()
   return entries.filter((e) => e.date >= from && e.date <= to);
 }
 
-export function certificateEntries(entries: Entry[], now = new Date()): Entry[] {
-  return entriesInWindow(entries, CERT_WINDOW_DAYS, now).sort((a, b) => a.date.localeCompare(b.date));
+export function recordEntries(entries: Entry[], now = new Date()): Entry[] {
+  return entriesInWindow(entries, RECORD_WINDOW_DAYS, now).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export function loggedDays(entries: Entry[], now = new Date()): number {
-  return new Set(certificateEntries(entries, now).map((e) => e.date)).size;
+  return new Set(recordEntries(entries, now).map((e) => e.date)).size;
 }

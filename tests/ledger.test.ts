@@ -41,11 +41,11 @@ describe("demo ledger", async () => {
     const h = weeklyHisaab(entries, now);
     expect(h).toMatchObject({ days: 5, earned: 3500, received: 1100, owed: 2400, lowRateEmployers: ["Rathore ji"] });
     expect(hisaabLine(h, "hi")).toBe(
-      "इस हफ्ते 5 दिन काम किया। 3,500 बनता है, 1,100 मिला। 2,400 बाकी है। Rathore ji का रेट न्यूनतम मज़दूरी से कम है।",
+      "इस हफ्ते 5 दिन काम किया। 3,500 बनता है, 1,100 मिला। 2,400 बाकी है। Rathore ji: यह रेट कम हो सकता है — यूनियन से जाँच करवाएँ।",
     );
   });
 
-  it("is ready for the 90-day certificate", () => {
+  it("has 90+ days for the Work Record", () => {
     expect(proofStatus(entries, now)).toEqual({ days: 95, needed: 0, ready: true });
   });
 });

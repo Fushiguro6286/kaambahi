@@ -1,19 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { elevenLabsSpeak, pickHindiVoice } from "../lib/elevenlabs";
-
-describe("pickHindiVoice", () => {
-  it("prefers a voice verified for Hindi, then labelled Hindi, then the first voice", () => {
-    expect(
-      pickHindiVoice([
-        { voice_id: "en1", name: "Sarah", verified_languages: [{ language: "en" }] },
-        { voice_id: "hi1", name: "Kavya", verified_languages: [{ language: "hi", locale: "hi-IN" }] },
-      ]),
-    ).toBe("hi1");
-    expect(pickHindiVoice([{ voice_id: "a", name: "A" }, { voice_id: "b", name: "B", labels: { accent: "indian" } }])).toBe("b");
-    expect(pickHindiVoice([{ voice_id: "a", name: "A" }])).toBe("a");
-    expect(pickHindiVoice([])).toBeNull();
-  });
-});
+import { elevenLabsSpeak } from "../lib/elevenlabs";
 
 describe("elevenLabsSpeak", () => {
   afterEach(() => {
@@ -31,6 +17,13 @@ describe("elevenLabsSpeak", () => {
     expect(url).toContain("/v1/text-to-speech/voiceX");
     expect((init.headers as Record<string, string>)["xi-api-key"]).toBe("k");
     expect(JSON.parse(init.body as string)).toMatchObject({ text: "दर्ज हो गया।", model_id: "eleven_flash_v2_5", language_code: "hi", apply_text_normalization: "on" });
+  });
+
+  it("never auto-picks a voice: no pinned ELEVENLABS_VOICE_ID means no call", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await elevenLabsSpeak("नमस्ते", "hi", "k")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("returns null on an upstream error so the app falls back", async () => {

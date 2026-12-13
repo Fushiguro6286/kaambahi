@@ -2,6 +2,7 @@
 import { formatINR as n } from "./numbers";
 import { daysAgo, type Fields } from "./extract";
 import type { Hisaab } from "./hisaab";
+import { wageWarning } from "./wage";
 
 export type Lang = "hi" | "en";
 
@@ -38,7 +39,7 @@ export const P = {
   discarded: { hi: "ठीक है, छोड़ दिया।", en: "Okay, discarded." },
   saveFailed: { hi: "फ़ोन में जगह नहीं है। दर्ज नहीं हुआ।", en: "Phone storage is full. Not saved." },
   noEntriesWeek: { hi: "इस हफ्ते कोई काम दर्ज नहीं है।", en: "No work recorded this week." },
-  proofReady: (days: number) => ({ hi: `आपके ${days} दिन दर्ज हैं। सर्टिफिकेट तैयार है।`, en: `You have ${days} days recorded. Your certificate is ready.` }),
+  proofReady: (days: number) => ({ hi: `आपके ${days} दिन दर्ज हैं। काम का रिकॉर्ड तैयार है।`, en: `You have ${days} days recorded. Your Work Record is ready.` }),
   proofNotReady: (days: number, needed: number) => ({
     hi: `आपके ${days} दिन दर्ज हैं। ${needed} दिन और चाहिए।`,
     en: `You have ${days} days recorded. ${needed} more days needed.`,
@@ -75,7 +76,6 @@ export function hisaabLine(h: Hisaab, lang: Lang): string {
     lang === "hi"
       ? [`इस हफ्ते ${h.days} दिन काम किया।`, `${n(h.earned)} बनता है, ${n(h.received)} मिला।`, `${n(h.owed)} बाकी है।`]
       : [`This week you worked ${h.days} days.`, `You earned ${n(h.earned)}, received ${n(h.received)}.`, `${n(h.owed)} is still owed.`];
-  for (const emp of h.lowRateEmployers)
-    lines.push(lang === "hi" ? `${emp} का रेट न्यूनतम मज़दूरी से कम है।` : `${emp}'s rate is below minimum wage.`);
+  for (const emp of h.lowRateEmployers) lines.push(wageWarning(emp)[lang]);
   return lines.join(" ");
 }

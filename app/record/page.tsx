@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CERT_DAYS_REQUIRED } from "@/lib/config";
-import { certificateEntries, loadEntries, loadWorker, verifyChain, type Entry, type Worker } from "@/lib/ledger";
+import { RECORD_DAYS_REQUIRED } from "@/lib/config";
+import { recordEntries, loadEntries, loadWorker, verifyChain, type Entry, type Worker } from "@/lib/ledger";
 
 const fmt = (iso: string) => iso.split("-").reverse().join("/");
 
-export default function CertificatePage() {
+export default function RecordPage() {
   const [worker, setWorker] = useState<Worker | null>(null);
   const [rows, setRows] = useState<Entry[] | null>(null);
   const [chainOK, setChainOK] = useState<boolean | null>(null);
@@ -15,7 +15,7 @@ export default function CertificatePage() {
   useEffect(() => {
     const all = loadEntries();
     setWorker(loadWorker());
-    setRows(certificateEntries(all));
+    setRows(recordEntries(all));
     verifyChain(all).then((broken) => setChainOK(broken === -1));
   }, []);
 
@@ -35,18 +35,19 @@ export default function CertificatePage() {
         </button>
       </div>
 
-      {days < CERT_DAYS_REQUIRED && (
+      {days < RECORD_DAYS_REQUIRED && (
         <p className="mb-3 rounded-xl bg-orange-100 p-3 font-semibold text-orange-900 print:hidden">
-          ⚠️ अभी {days} दिन दर्ज हैं, {CERT_DAYS_REQUIRED} चाहिए। ({days} of {CERT_DAYS_REQUIRED} days logged)
+          ⚠️ अभी {days} दिन दर्ज हैं, {RECORD_DAYS_REQUIRED} चाहिए। ({days} of {RECORD_DAYS_REQUIRED} days logged)
         </p>
       )}
 
       <article className="rounded-xl border-4 border-double border-orange-500 p-5 print:rounded-none">
         <header className="mb-4 border-b-2 border-orange-300 pb-3 text-center">
           <p className="text-sm tracking-wide text-gray-600">कामबही · KaamBahi Voice Work Ledger</p>
-          <h1 className="text-2xl font-bold">90 दिन कार्य प्रमाण-पत्र</h1>
-          <h2 className="text-lg font-semibold">90-Day Work Certificate</h2>
-          <p className="text-xs text-gray-600">भवन एवं अन्य सन्निर्माण कर्मकार कल्याण बोर्ड हेतु · For the Building &amp; Other Construction Workers Welfare Board</p>
+          <h1 className="text-2xl font-bold">काम का रिकॉर्ड · Work Record</h1>
+          <p className="text-xs text-gray-600">
+            Worker-recorded evidence for a registered union or employer to check and sign. Not a government certificate.
+          </p>
         </header>
 
         <dl className="mb-4 grid grid-cols-2 gap-x-6 gap-y-1">

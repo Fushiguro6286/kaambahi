@@ -8,8 +8,8 @@ A voice-first work ledger for India's daily-wage and migrant workers: constructi
 
 Daily-wage workers are paid in cash, on verbal promises, by contractors who change every few weeks. They usually have no record of
 which days they worked, what rate was agreed, how much advance they got, or how much is still owed. Wage theft is hard to argue when
-you have nothing written down. Welfare boards (BOCW) also ask for proof of **90 days of work in 12 months** before a worker can register
-for benefits, and most workers can't produce it.
+you have nothing written down. Construction welfare-board registration under the Code on Social Security 2020 (in force since 21 Nov 2025) asks for **90 days of
+work in 12 months**, and most workers can't show it.
 
 Paper registers and forms don't work for people who are low-literacy, use cheap Android phones, and speak Hindi, Bhojpuri or Hinglish.
 
@@ -26,7 +26,7 @@ KaamBahi:
 3. **Reads it back** aloud and on a card with icons, then listens for *haan / nahi*. You can correct it by voice: "700 nahi 750" or "ghante 8".
 4. **Saves it** with a timestamp and a **SHA-256 hash chain**, so any later edit can be detected.
 5. **Speaks the weekly hisaab**: "इस हफ्ते 5 दिन काम किया। 3,500 बनता है, 1,100 मिला। 2,400 बाकी है।" It warns when a rate is below minimum wage.
-6. **Generates a printable bilingual 90-day work certificate** for the welfare board.
+6. **Builds a printable bilingual Work Record** (काम का रिकॉर्ड): worker-recorded evidence for a registered union or employer to check and sign. Not a government certificate.
 
 It also works with **no microphone and no speech support**. In that case it switches to an icon keypad (tap mode).
 
@@ -38,7 +38,7 @@ docker compose up --build
 
 Open **http://localhost:3000** in **Chrome** and allow the microphone. No `.env` and no keys are needed.
 
-> Tip: tap **"🧪 Demo data load karo"** to load *Sunil Kumar (Beldar)*. That gives 95 days over about 4 months at two sites, ₹2,400 currently owed by Rathore ji, and a ready certificate. The demo PIN is `1234`.
+> Tip: tap **"🧪 Demo data load karo"** to load *Sunil Kumar (Beldar)*. That gives 95 days over about 4 months at two sites, ₹2,400 currently owed by Rathore ji, and a ready Work Record. The demo PIN is `1234`.
 
 Local dev without Docker: `npm install && npm run dev`.
 
@@ -90,7 +90,7 @@ There are 52 Vitest tests covering:
  │                                           localStorage (bolbahi.entries.v1)             │
  │                                                │                                        │
  │                     lib/hisaab.ts ◄────────────┼────────────► /ledger (calendar)        │
- │                     weekly earned/received/owed│              /certificate (print)      │
+ │                     weekly earned/received/owed│              /record (print)           │
  └────────────────────────────────────────────────┼────────────────────────────────────────┘
                                                   │ optional, only if keys are set
                          Next.js route handlers: /api/status · /api/stt · /api/tts · /api/extract
@@ -98,9 +98,9 @@ There are 52 Vitest tests covering:
 ```
 
 * **No database.** All data is in `localStorage`, so the app runs the same in Docker or on Vercel with no server state.
-* **Hash chain.** Each entry stores `prev_hash` and `hash = SHA-256(entry fields + prev_hash)`. The certificate page re-verifies the whole chain.
+* **Hash chain.** Each entry stores `prev_hash` and `hash = SHA-256(entry fields + prev_hash)`. The Work Record page re-verifies the whole chain.
 * **Settlement.** Advances and payments pay off the oldest unpaid day per employer (FIFO). That gives the ledger colours: green = paid, red = owed, orange = incomplete, grey = not logged.
-* **Config** is in `lib/config.ts`. `MIN_WAGE_DAILY = 783` is an *example* state minimum wage, so edit it for your state.
+* **Config** is in `lib/config.ts`; the state minimum wage, with its source and dates, is in `config/states/DL.json`.
 
 ## Error handling you can see
 

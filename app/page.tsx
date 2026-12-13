@@ -9,7 +9,8 @@ import TapEntry from "@/components/TapEntry";
 import TapKeypad from "@/components/TapKeypad";
 import Onboarding from "@/components/Onboarding";
 import ProviderBadge, { serverVoice, useProviders } from "@/components/ProviderBadge";
-import { ANSWER_WAIT_MS, LOW_CONFIDENCE, MAX_FAILURES_BEFORE_TAP, MIN_WAGE_DAILY } from "@/lib/config";
+import { ANSWER_WAIT_MS, LOW_CONFIDENCE, MAX_FAILURES_BEFORE_TAP } from "@/lib/config";
+import { STATE_WAGE, wageWarning } from "@/lib/wage";
 import {
   classifyAnswer,
   detectIntent,
@@ -308,7 +309,7 @@ export default function Home() {
     const p = proofStatus(entriesRef.current);
     if (p.ready) {
       void say(P.proofReady(p.days));
-      router.push("/certificate");
+      router.push("/record");
     } else await say(P.proofNotReady(p.days, p.needed));
   }
 
@@ -386,7 +387,10 @@ export default function Home() {
           {settings !== "closed" && (
             <section className="space-y-3 rounded-3xl bg-white p-4 shadow">
               <p>👤 {worker.name} · {worker.trade}</p>
-              <p className="text-xs text-gray-500">न्यूनतम मज़दूरी (example state minimum wage, edit in lib/config.ts): ₹{formatINR(MIN_WAGE_DAILY)}</p>
+              <p className="text-xs text-gray-500">
+                न्यूनतम मज़दूरी · {STATE_WAGE.state} ({STATE_WAGE.skill}):{" "}
+                {STATE_WAGE.verified_on ? `₹${formatINR(STATE_WAGE.rupees_per_day)} · ${STATE_WAGE.source_url} · लागू ${STATE_WAGE.effective_from} · जाँचा ${STATE_WAGE.verified_on}` : "अभी जाँचा नहीं गया (not yet verified) — config/states/DL.json"}
+              </p>
               {settings === "open" && (
                 <button type="button" onClick={() => setSettings("confirm1")} className="w-full rounded-2xl bg-red-100 py-3 font-bold text-red-800">
                   🗑 सब मिटाओ (Delete all data)
@@ -458,7 +462,10 @@ export default function Home() {
               <div><p className="text-xs">✅ मिला</p><p className="text-2xl font-bold text-green-700">₹{formatINR(hisaab.received)}</p></div>
               <div><p className="text-xs">⏳ बाकी</p><p className="text-2xl font-bold text-red-600">₹{formatINR(hisaab.owed)}</p></div>
               {hisaab.lowRateEmployers.map((e) => (
-                <p key={e} className="col-span-3 rounded-xl bg-red-50 p-2 text-sm font-semibold text-red-700">⚠️ {e} का रेट न्यूनतम मज़दूरी (₹{formatINR(MIN_WAGE_DAILY)}) से कम है</p>
+                <div key={e} className="col-span-3 rounded-xl bg-red-50 p-2 text-sm font-semibold text-red-700">
+                  <p>⚠️ {wageWarning(e).hi}</p>
+                  {wageWarning(e).source && <p className="text-xs font-normal">स्रोत (source): {wageWarning(e).source}</p>}
+                </div>
               ))}
             </section>
           )}

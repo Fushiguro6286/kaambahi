@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
+import { env } from "@/lib/env";
+import { allow, clientIp } from "@/lib/server/ratelimit";
 
 export const dynamic = "force-dynamic";
-const MAX_BYTES = 5 * 1024 * 1024;
+export const runtime = "nodejs";
 
-// Proxy to Sarvam speech-to-text. The key stays on the server.
+// ~25 s of opus/aac at voice bitrates stays well under 1 MB; the client also caps recording at 25 s.
+const MAX_BYTES = 1024 * 1024;
+
+// Proxy to Sarvam speech-to-text (saaras:v4, codemix). The key stays on the server.
 export async function POST(req: Request) {
-  const key = process.env.SARVAM_API_KEY;
+  const key = env("SARVAM_API_KEY");
   if (!key) return NextResponse.json({ error: "no-key" }, { status: 501 });
+  if (!allow(`stt:${clientIp(req)}`)) return NextResponse.json({ error: "rate-limited" }, { status: 429 });
   let file: FormDataEntryValue | null;
   try {
     file = (await req.formData()).get("file");
@@ -17,14 +23,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "bad-audio" }, { status: 400 });
   }
   const form = new FormData();
-  form.append("file", file, "speech.webm");
-  form.append("model", process.env.SARVAM_STT_MODEL || "saaras:v4");
+  form.append("file", file, file.type.includes("mp4") ? "speech.mp4" : "speech.webm");
+  form.append("model", env("SARVAM_STT_MODEL") || "saaras:v4");
+  form.append("mode", "codemix");
   form.append("language_code", "hi-IN");
   try {
     const r = await fetch("https://api.sarvam.ai/speech-to-text", {
       method: "POST",
       headers: { "api-subscription-key": key },
       body: form,
+      signal: AbortSignal.timeout(4000),
     });
     if (!r.ok) return NextResponse.json({ error: "upstream", status: r.status }, { status: 502 });
     const data = (await r.json()) as { transcript?: string };
