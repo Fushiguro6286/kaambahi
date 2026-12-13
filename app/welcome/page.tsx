@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import QRCode from "qrcode";
 import HeroOrb from "@/components/landing/HeroOrb";
 import Reveal from "@/components/landing/Reveal";
+import { AppLink, CountUp, LanguageShowcase, S, SiteLangPicker } from "@/components/landing/Bits";
 import {
   AbacusIcon, ArrowIcon, BookIcon, CheckIcon, HandIcon, HandshakeIcon, LockIcon, MicIcon, ScrollIcon, SealIcon, SpeakerIcon, UsersIcon,
 } from "@/components/Icons";
@@ -16,11 +17,11 @@ export const metadata: Metadata = {
 };
 
 const NAV = [
-  ["#problem", "Problem"],
-  ["#how", "How it works"],
-  ["#features", "Features"],
-  ["#trust", "Trust"],
-  ["#get", "Get the app"],
+  ["#problem", "navProblem"],
+  ["#how", "navHow"],
+  ["#languages", "navLanguages"],
+  ["#features", "navFeatures"],
+  ["#get", "navGet"],
 ] as const;
 
 const FEATURES = [
@@ -48,11 +49,14 @@ export default async function Welcome() {
       {/* ---------- nav ---------- */}
       <header className="sticky top-0 z-40 border-b border-gray-200/70 bg-[rgba(244,236,218,.82)] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
-          <a href="#top" className="wordmark text-3xl">कामबही<span className="seal" aria-hidden>क</span></a>
-          <nav className="hidden items-center gap-7 text-sm font-semibold text-gray-700 md:flex" aria-label="Sections">
-            {NAV.map(([h, l]) => <a key={h} href={h} className="hover:text-saffron">{l}</a>)}
+          <a href="#top" className="wordmark whitespace-nowrap text-3xl">कामबही<span className="seal" aria-hidden>क</span></a>
+          <nav className="hidden items-center gap-5 whitespace-nowrap text-sm font-semibold text-gray-700 xl:flex" aria-label="Sections">
+            {NAV.map(([h, l]) => <a key={h} href={h} className="hover:text-saffron"><S k={l} /></a>)}
           </nav>
-          <a href={APP_URL} className="chip-link !py-2 text-sm">Open the app <ArrowIcon className="h-4 w-4" /></a>
+          <div className="flex items-center gap-2">
+            <div className="hidden md:block"><SiteLangPicker /></div>
+            <AppLink base={APP_URL} className="chip-link whitespace-nowrap !py-2 text-sm"><S k="openApp" /> <ArrowIcon className="h-4 w-4" /></AppLink>
+          </div>
         </div>
       </header>
 
@@ -66,23 +70,21 @@ export default async function Welcome() {
               <p className="inline-flex items-center gap-2 rounded-full border border-gray-300 bg-white/70 px-3 py-1 text-xs font-bold uppercase tracking-widest text-sky-800">
                 <span className="h-2 w-2 rounded-full bg-saffron" /> Built for Bharat · Voice-first
               </p>
-              <h1 className="mt-5 font-serif text-5xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
-                आपकी आवाज़ ही <span className="ink-underline">आपकी पर्ची।</span>
+              <div className="mt-5 md:hidden"><SiteLangPicker /></div>
+              <h1 className="mt-5 font-serif text-5xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl lg:text-[3.9rem] xl:text-7xl">
+                <span className="ink-underline"><S k="heroTitle" /></span>
               </h1>
-              <p className="mt-4 font-serif text-2xl font-semibold text-sky-800">Your voice is your payslip.</p>
-              <p className="mt-5 max-w-xl text-lg leading-relaxed text-gray-700">
-                A daily-wage worker speaks one sentence each evening. KaamBahi reads it back, signs and timestamps it, and builds a
-                QR-verifiable <b>Work Record</b> that a union or employer can check. No forms. No typing. No literacy needed.
-              </p>
+              <p className="mt-4 font-serif text-2xl font-semibold text-sky-800"><S k="heroSub" /></p>
+              <p className="mt-5 max-w-xl text-lg leading-relaxed text-gray-700"><S k="heroP" /></p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <a href={APP_URL} className="tile inline-flex items-center gap-2 !rounded-full !px-6 !py-4 text-lg font-bold" style={{ background: "linear-gradient(155deg,#ee5a3f,#c8321e 60%,#8f2213)" }}>
-                  Open the app <ArrowIcon className="h-5 w-5" />
-                </a>
-                <a href={`${APP_URL}/?demo=1`} className="chip-link !px-5 !py-4 text-base">Try it with demo data</a>
+                <AppLink base={APP_URL} className="tile inline-flex items-center gap-2 !rounded-full !px-6 !py-4 text-lg font-bold" style={{ background: "linear-gradient(155deg,#ee5a3f,#c8321e 60%,#8f2213)" }}>
+                  <S k="openApp" /> <ArrowIcon className="h-5 w-5" />
+                </AppLink>
+                <AppLink base={APP_URL} demo className="chip-link !px-5 !py-4 text-base"><S k="tryDemo" /></AppLink>
                 <a href={REPO_URL} className="px-2 py-4 text-sm font-bold text-sky-800 underline decoration-dotted underline-offset-4">View on GitHub</a>
               </div>
               <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-gray-600">
-                {["Hindi · Hinglish · Bhojpuri words", "No API keys needed", "Open source", "Installs on any Android phone"].map((t) => (
+                {["Hindi · Bengali · Marathi · Kannada", "No API keys needed", "Open source", "Installs on any Android phone"].map((t) => (
                   <li key={t} className="flex items-center gap-1.5"><CheckIcon className="h-4 w-4 text-green-600" />{t}</li>
                 ))}
               </ul>
@@ -124,22 +126,34 @@ export default async function Welcome() {
           </div>
         </section>
 
+        <div className="ribbon" aria-hidden>
+          <div className="ribbon-track">
+            {Array.from({ length: 2 }).map((_, k) => (
+              <span key={k} className="ribbon-set">
+                {["बोलिए", "বলুন", "बोला", "ಮಾತನಾಡಿ", "Speak", "सुनिए", "শুনুন", "ऐका", "ಕೇಳಿ", "Listen", "सबूत", "প্রমাণ", "पुरावा", "ಪುರಾವೆ", "Proof"].map((w) => (
+                  <span key={`${k}${w}`}>{w}<i /></span>
+                ))}
+              </span>
+            ))}
+          </div>
+        </div>
+
         {/* ---------- problem ---------- */}
         <section id="problem" className="border-y border-gray-200 bg-white/60 py-20">
           <div className="mx-auto max-w-6xl px-5">
             <Reveal>
               <p className="eyebrow">The problem</p>
-              <h2 className="section-title max-w-3xl">Workers are paid in cash on a promise. Nothing proves the days.</h2>
+              <h2 className="section-title max-w-3xl"><S k="problemT" /></h2>
             </Reveal>
             <div className="mt-10 grid gap-5 md:grid-cols-3">
               {[
-                { n: "90", u: "days", d: "of building work in the preceding 12 months, to register with the welfare board.", s: "Code on Social Security, 2020, s.106", h: "https://www.indiacode.nic.in/bitstream/123456789/16823/1/aA2020-36.pdf" },
-                { n: "31.89", u: "crore", d: "workers registered on e-Shram by 25 Aug 2026. Construction is one of its largest groups.", s: "PIB backgrounder, Aug 2026", h: "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/aug/doc_9692_20260825_14270901.pdf" },
+                { n: "90", num: 90, dec: 0, u: "days", d: "of building work in the preceding 12 months, to register with the welfare board.", s: "Code on Social Security, 2020, s.106", h: "https://www.indiacode.nic.in/bitstream/123456789/16823/1/aA2020-36.pdf" },
+                { n: "31.89", num: 31.89, dec: 2, u: "crore", d: "workers registered on e-Shram by 25 Aug 2026. Construction is one of its largest groups.", s: "PIB backgrounder, Aug 2026", h: "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/aug/doc_9692_20260825_14270901.pdf" },
                 { n: "No", u: "reliable count", d: "In Delhi, the CAG found the government had no reliable data on how many construction workers there are.", s: "CAG Report No. 2 of 2025", h: "https://cag.gov.in/en/audit-report/details/122209" },
               ].map((c, k) => (
                 <Reveal key={c.n} delay={k * 90}>
                   <a href={c.h} target="_blank" rel="noreferrer" className="stat-card group block h-full">
-                    <p className="font-serif text-6xl font-extrabold leading-none text-saffron">{c.n}<span className="ml-2 text-xl font-bold text-sky-800">{c.u}</span></p>
+                    <p className="font-serif text-6xl font-extrabold leading-none text-saffron">{c.num ? <CountUp to={c.num} decimals={c.dec} /> : c.n}<span className="ml-2 text-xl font-bold text-sky-800">{c.u}</span></p>
                     <p className="mt-4 text-base leading-relaxed text-gray-700">{c.d}</p>
                     <p className="mt-4 flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-sky-800">{c.s} <ArrowIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" /></p>
                   </a>
@@ -154,24 +168,38 @@ export default async function Welcome() {
           <div className="mx-auto max-w-6xl px-5">
             <Reveal>
               <p className="eyebrow">How it works</p>
-              <h2 className="section-title max-w-3xl">Three steps. About ten seconds a day.</h2>
+              <h2 className="section-title max-w-3xl"><S k="howT" /></h2>
             </Reveal>
             <div className="mt-12 grid gap-6 md:grid-cols-3">
               {[
-                { n: "१", t: "बोलिए · Speak", d: "Hold the orb and say your day: site, hours, rate, advance, who else was there.", Icon: MicIcon },
-                { n: "२", t: "सुनिए · Confirm", d: "KaamBahi reads it back in short clips. Correct it by voice, then say “haan”. It is signed and timestamped.", Icon: SpeakerIcon },
-                { n: "३", t: "सबूत · Prove", d: "After enough days, share a Work Record with a QR. A union signer reviews it and signs it.", Icon: ScrollIcon },
+                { n: "१", t: "s1T", d: "s1", Icon: MicIcon },
+                { n: "२", t: "s2T", d: "s2", Icon: SpeakerIcon },
+                { n: "३", t: "s3T", d: "s3", Icon: ScrollIcon },
               ].map((s, k) => (
                 <Reveal key={s.n} delay={k * 110}>
                   <div className="step-card">
                     <span className="step-num">{s.n}</span>
                     <s.Icon className="mb-4 h-9 w-9 text-sky-800" />
-                    <h3 className="font-serif text-2xl font-extrabold">{s.t}</h3>
-                    <p className="mt-2 leading-relaxed text-gray-700">{s.d}</p>
+                    <h3 className="font-serif text-2xl font-extrabold"><S k={s.t as "s1T"} /></h3>
+                    <p className="mt-2 leading-relaxed text-gray-700"><S k={s.d as "s1"} /></p>
                   </div>
                 </Reveal>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* ---------- languages ---------- */}
+        <section id="languages" className="py-20">
+          <div className="mx-auto max-w-6xl px-5">
+            <Reveal>
+              <p className="eyebrow">हिन्दी · বাংলা · मराठी · ಕನ್ನಡ</p>
+              <h2 className="section-title max-w-3xl"><S k="langT" /></h2>
+              <p className="mt-4 max-w-3xl text-base leading-relaxed text-gray-700"><S k="langP" /></p>
+            </Reveal>
+            <Reveal delay={120}>
+              <div className="mt-10"><LanguageShowcase /></div>
+            </Reveal>
           </div>
         </section>
 
@@ -237,21 +265,40 @@ export default async function Welcome() {
           </div>
         </section>
 
+        {/* ---------- accounts ---------- */}
+        <section className="border-y border-gray-200 bg-white/60 py-16">
+          <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 md:grid-cols-[1fr_auto]">
+            <Reveal>
+              <p className="eyebrow">Login · Sign up</p>
+              <h2 className="section-title max-w-2xl"><S k="accountsT" /></h2>
+              <p className="mt-4 max-w-2xl text-base leading-relaxed text-gray-700"><S k="accountsP" /></p>
+            </Reveal>
+            <Reveal delay={120}>
+              <div className="flex items-center gap-4 rounded-3xl bg-white p-5">
+                {["SK", "SD", "R"].map((i, k) => (
+                  <span key={i} className="avatar !h-14 !w-14" style={{ marginLeft: k ? "-0.9rem" : 0, zIndex: 3 - k }}>{i}</span>
+                ))}
+                <div className="pl-2 text-sm"><p className="font-serif text-lg font-extrabold">3 accounts</p><p className="text-gray-500">1 phone · 3 separate ledgers</p></div>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
         {/* ---------- get the app ---------- */}
         <section id="get" className="relative overflow-hidden bg-sky-900 py-20 text-white">
           <div className="hero-blob hero-blob-c" aria-hidden />
           <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-[1.1fr_.9fr]">
             <Reveal>
               <p className="eyebrow !text-amber-300">Get the app</p>
-              <h2 className="section-title !text-white">Open it on your phone. No app store, no sign-up.</h2>
+              <h2 className="section-title !text-white"><S k="getT" /></h2>
               <p className="mt-4 max-w-xl text-lg leading-relaxed text-sky-100">
                 KaamBahi is a web app that installs to your home screen. Scan the code, or open the link on your phone.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
-                <a href={APP_URL} className="tile inline-flex items-center gap-2 !rounded-full !px-6 !py-4 text-lg font-bold" style={{ background: "linear-gradient(155deg,#ee5a3f,#c8321e 60%,#8f2213)" }}>
-                  Open {APP_URL.replace("https://", "")} <ArrowIcon className="h-5 w-5" />
-                </a>
-                <a href={`${APP_URL}/?demo=1`} className="inline-flex items-center rounded-full border border-white/40 px-5 py-4 text-base font-bold text-white hover:bg-white/10">Try with demo data</a>
+                <AppLink base={APP_URL} className="tile inline-flex items-center gap-2 !rounded-full !px-6 !py-4 text-lg font-bold" style={{ background: "linear-gradient(155deg,#ee5a3f,#c8321e 60%,#8f2213)" }}>
+                  <S k="openApp" /> · {APP_URL.replace("https://", "")} <ArrowIcon className="h-5 w-5" />
+                </AppLink>
+                <AppLink base={APP_URL} demo className="inline-flex items-center rounded-full border border-white/40 px-5 py-4 text-base font-bold text-white hover:bg-white/10"><S k="tryDemo" /></AppLink>
               </div>
               <div className="mt-10 grid gap-4 sm:grid-cols-2">
                 <div className="install-card">
@@ -275,7 +322,7 @@ export default async function Welcome() {
             </Reveal>
             <Reveal delay={140}>
               <div className="mx-auto w-full max-w-[300px] rounded-[2rem] bg-white p-6 text-center text-ink shadow-[0_30px_60px_-20px_rgba(0,0,0,.6)]">
-                <p className="font-serif text-xl font-extrabold">Scan to open</p>
+                <p className="font-serif text-xl font-extrabold"><S k="scan" /></p>
                 <div className="qr mx-auto my-4 h-[220px] w-[220px]" dangerouslySetInnerHTML={{ __html: qr }} aria-label={`QR code for ${APP_URL}`} role="img" />
                 <p className="break-all font-mono text-xs text-gray-600">{APP_URL}</p>
               </div>

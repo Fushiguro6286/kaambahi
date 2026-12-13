@@ -1,5 +1,6 @@
-﻿"use client";
+"use client";
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n";
 
 interface Props {
   days: number;
@@ -9,6 +10,7 @@ interface Props {
 /** Progress toward the 90 days a welfare board asks for: a stamped dial that fills when the page loads. */
 export default function ProgressRing({ days, goal }: Props) {
   const [shown, setShown] = useState(0);
+  const tx = useT();
   useEffect(() => {
     const t = setTimeout(() => setShown(Math.min(days / goal, 1)), 120);
     return () => clearTimeout(t);
@@ -40,7 +42,7 @@ export default function ProgressRing({ days, goal }: Props) {
       <div className="absolute inset-0 grid place-items-center text-center">
         <div className="leading-none">
           <p className="font-serif text-3xl font-extrabold text-ink">{days}</p>
-          <p className="mt-0.5 text-[0.65rem] font-semibold uppercase tracking-widest text-gray-500">/ {goal} दिन</p>
+          <p className="mt-0.5 text-[0.65rem] font-semibold uppercase tracking-widest text-gray-500">{tx("ringDays", { n: goal })}</p>
         </div>
       </div>
     </div>

@@ -6,8 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import MicButton from "@/components/MicButton";
 import ProgressRing from "@/components/ProgressRing";
+import LanguagePicker from "@/components/LanguagePicker";
+import WeekStrip from "@/components/WeekStrip";
+import SavedStamp from "@/components/SavedStamp";
+import { endSession, startSession } from "@/lib/auth";
+import { LOGOUT_EVENT } from "@/components/AuthGate";
+import { useT } from "@/lib/i18n";
 import { RECORD_DAYS_REQUIRED } from "@/lib/config";
-import { ArrowIcon, PlusIcon, TrashIcon, UsersIcon, AbacusIcon, BookIcon, CheckIcon, CrossIcon, FlaskIcon, GearIcon, HandIcon, HandshakeIcon, ScrollIcon } from "@/components/Icons";
+import { ArrowIcon, LogoutIcon, PlusIcon, TrashIcon, UsersIcon, AbacusIcon, BookIcon, CheckIcon, CrossIcon, FlaskIcon, GearIcon, HandIcon, HandshakeIcon, ScrollIcon } from "@/components/Icons";
 import EntryCard from "@/components/EntryCard";
 import SlotChips from "@/components/SlotChips";
 import Hud, { type HudMetrics } from "@/components/Hud";
@@ -72,6 +78,7 @@ type Input =
 const TAP_TOGGLE_KEY = "kaambahi.tapToggle";
 
 export default function Home() {
+  const tx = useT();
   const router = useRouter();
   const providers = useProviders();
   const [mounted, setMounted] = useState(false);
@@ -82,6 +89,7 @@ export default function Home() {
   const [caption, setCaption] = useState<Line | null>(null);
   const [activeSlot, setActiveSlot] = useState<Slot | null>(null);
   const [draft, setDraft] = useState<Fields | null>(null);
+  const [stampAt, setStampAt] = useState(0);
   const [liveFields, setLiveFields] = useState<Fields | null>(null);
   const [buttons, setButtons] = useState<"confirm" | "which" | "union" | null>(null);
   const [reconcile, setReconcile] = useState<{ employer: string; cmp: Comparison | null } | null>(null);
@@ -660,6 +668,7 @@ export default function Home() {
     refresh();
     setDraft(null);
     playEarcon("saved");
+      setStampAt(Date.now());
     await say(e.status === "complete" ? P.saved : P.savedIncomplete);
     if (fam.length) await say(P.credited(fam.map((p) => p.name)));
   }
@@ -697,6 +706,7 @@ export default function Home() {
     if (hasReal && !demoConfirm) return setDemoConfirm(true);
     setDemoConfirm(false);
     if (await loadDemo()) {
+      startSession("p1");
       openPerson(loadWorker());
       refresh();
       lang.current = "hi";
@@ -739,7 +749,7 @@ export default function Home() {
         <div className="flex items-start justify-between gap-2">
           <div>
             <h1 className="wordmark text-[2.6rem]">कामबही<span className="seal" aria-hidden>क</span></h1>
-            <p className="mt-1 font-serif text-[0.95rem] font-semibold text-sky-800">आपकी आवाज़ ही आपकी पर्ची</p>
+            <p className="mt-1 font-serif text-[0.95rem] font-semibold text-sky-800">{tx("tagline")}</p>
             <p className="text-xs tracking-wide text-gray-500">KaamBahi · your voice is your payslip</p>
           </div>
           <div className="flex flex-col items-end gap-2">
@@ -748,11 +758,17 @@ export default function Home() {
                 <GearIcon className="h-5 w-5" />
               </button>
             )}
+            {worker && (
+              <button type="button" onClick={() => { endSession(); window.dispatchEvent(new Event(LOGOUT_EVENT)); }} aria-label={`${tx("logout")} (log out)`} title={tx("logout")} className="grid h-11 w-11 place-items-center rounded-full border border-gray-200 bg-white text-saffron shadow-paper">
+                <LogoutIcon className="h-5 w-5" />
+              </button>
+            )}
           </div>
         </div>
         <div className="ink-rule" aria-hidden />
+        <LanguagePicker variant="compact" />
         <div className="flex items-center justify-between gap-2">
-          <p className="font-serif text-xs italic text-gray-600">खाता नहीं — सबूत · Not a khata, a saboot.</p>
+          <p className="font-serif text-xs italic text-gray-600">{tx("notKhata")} · Not a khata, a saboot.</p>
           <ProviderBadge status={providers} />
         </div>
       </header>
@@ -794,7 +810,7 @@ export default function Home() {
               <button type="button" onClick={() => setRestoreForm({ code: "", msg: null })} className="mx-auto block text-sm text-sky-800 underline">कोड से पुराना हिसाब वापस लाओ (restore)</button>
             )
           )}
-          <Onboarding useSarvam={providers.sarvam} serverTTS={serverVoice(providers)} onDone={(w) => { setWorker(w); workerRef.current = w; }} />
+          <Onboarding useSarvam={providers.sarvam} serverTTS={serverVoice(providers)} onDone={(w) => { startSession("p1"); setWorker(w); workerRef.current = w; }} />
           {demoLink}
         </>
       ) : (
@@ -872,9 +888,9 @@ export default function Home() {
           )}
 
           <div className="flex items-center justify-between gap-2">
-            <p className="font-serif text-xl text-gray-600">नमस्ते, <b className="text-ink">{worker.name}</b></p>
+            <p className="font-serif text-xl text-gray-600">{tx("hello")}, <b className="text-ink">{worker.name}</b></p>
             {loadProfiles().length > 0 && (
-              <button type="button" onClick={() => setSwitcher({ target: null, pin: "" })} className="rounded-full bg-orange-100 px-3 py-1 text-sm font-semibold"><UsersIcon className="mr-1 inline h-4 w-4" />खाता बदलें</button>
+              <button type="button" onClick={() => setSwitcher({ target: null, pin: "" })} className="rounded-full bg-orange-100 px-3 py-1 text-sm font-semibold"><UsersIcon className="mr-1 inline h-4 w-4" />{tx("switchAcct")}</button>
             )}
           </div>
 
@@ -1039,58 +1055,60 @@ export default function Home() {
             <div className="flex items-center gap-4">
               <ProgressRing days={proof.days} goal={RECORD_DAYS_REQUIRED} />
               <div className="min-w-0 flex-1">
-                <p className="text-[0.7rem] uppercase tracking-widest text-gray-500">सबूत की तैयारी · Proof progress</p>
+                <p className="text-[0.7rem] uppercase tracking-widest text-gray-500">{tx("proofTitle")} · Proof progress</p>
                 <p className="mt-1 font-serif text-xl font-extrabold leading-tight text-ink">
-                  {proof.ready ? "सबूत तैयार है" : `${proof.needed} दिन और`}
+                  {proof.ready ? tx("proofReady") : tx("proofNeed", { n: proof.needed })}
                 </p>
                 <p className="mt-1 text-sm text-gray-600">
                   {proof.ready ? "Your Work Record can be sent to a union." : `${proof.needed} more days to reach ${RECORD_DAYS_REQUIRED}, the number a welfare board asks for.`}
                 </p>
-                <Link href="/record" className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-sky-800 underline decoration-dotted underline-offset-4">काम का रिकॉर्ड देखें <ArrowIcon className="h-4 w-4" /></Link>
+                <Link href="/record" className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-sky-800 underline decoration-dotted underline-offset-4">{tx("viewRecord")} <ArrowIcon className="h-4 w-4" /></Link>
               </div>
             </div>
           </section>
 
           <section className="rounded-3xl bg-white p-4">
-            <p className="mb-1 text-xs uppercase tracking-widest text-gray-500">आज · Today</p>
+            <div className="mb-3 border-b border-dashed border-gray-300 pb-3"><WeekStrip loggedDates={new Set(live(entries).filter((e) => (e.kind ?? "work") === "work").map((e) => e.date))} /></div>
+            <p className="mb-1 text-xs uppercase tracking-widest text-gray-500">{tx("today")} · Today</p>
             {todayEntries.length ? (
               todayEntries.map((e) => (
                 <p key={e.id} className="text-lg font-semibold">
-                  <span className={`mr-2 inline-block h-2.5 w-2.5 rounded-full ${e.status === "complete" ? "bg-green-600" : "bg-amber-400"}`} />{e.employer_name ?? "—"} · {e.day_fraction === 0.5 ? "आधा दिन" : `${e.hours ?? "?"} घंटे`} · ₹{e.agreed_rate_inr ?? "?"}
+                  <span className={`mr-2 inline-block h-2.5 w-2.5 rounded-full ${e.status === "complete" ? "bg-green-600" : "bg-amber-400"}`} />{e.employer_name ?? "—"} · {e.day_fraction === 0.5 ? tx("halfDay") : `${e.hours ?? "?"} ${tx("sHours")}`} · ₹{e.agreed_rate_inr ?? "?"}
                 </p>
               ))
             ) : (
-              <p className="font-serif text-lg text-gray-600"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full border border-dashed border-gray-400" />आज का काम अभी दर्ज नहीं. ऊपर दबाकर बोलिए।</p>
+              <p className="font-serif text-lg text-gray-600"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full border border-dashed border-gray-400" />{tx("nothingToday")}</p>
             )}
           </section>
 
           <div className="grid grid-cols-2 gap-3">
             <button type="button" disabled={busy} onClick={() => void runFlowFor({ intent: "HISAAB" })} className="tile tile-ink">
               <AbacusIcon className="mb-3 h-8 w-8 opacity-90" />
-              <span className="block font-serif text-xl font-bold leading-tight">हिसाब सुनाओ</span>
+              <span className="block font-serif text-xl font-bold leading-tight">{tx("tileHisaab")}</span>
               <span className="text-xs opacity-70">hear the week</span>
             </button>
             <button type="button" disabled={busy} onClick={() => void runFlowFor({ intent: "GET_RECORD" })} className="tile tile-leaf">
               <ScrollIcon className="mb-3 h-8 w-8 opacity-90" />
-              <span className="block font-serif text-xl font-bold leading-tight">मेरा सबूत</span>
+              <span className="block font-serif text-xl font-bold leading-tight">{tx("tileRecord")}</span>
               <span className="text-xs opacity-70">my work record</span>
             </button>
             <button type="button" disabled={busy} onClick={() => void runFlowFor({ intent: "RECONCILE" })} className="tile tile-turmeric col-span-2 flex items-center gap-3 !py-4">
               <HandshakeIcon className="h-8 w-8" />
-              <span><span className="block font-serif text-xl font-bold leading-tight">हिसाब मिलाओ</span><span className="text-xs opacity-80">settle up with the contractor</span></span>
+              <span><span className="block font-serif text-xl font-bold leading-tight">{tx("tileSettle")}</span><span className="text-xs opacity-80">settle up with the contractor</span></span>
             </button>
           </div>
 
           <div className="flex items-center justify-between">
-            <Link href="/ledger" className="chip-link"><BookIcon className="h-5 w-5" />खाता <span className="text-xs font-normal text-gray-500">Ledger</span></Link>
+            <Link href="/ledger" className="chip-link"><BookIcon className="h-5 w-5" />{tx("ledger")} <span className="text-xs font-normal text-gray-500">Ledger</span></Link>
             {!tap.open && !draft && (
-              <button type="button" onClick={() => openTap(null)} className="chip-link"><HandIcon className="h-5 w-5" />बटन से भरें</button>
+              <button type="button" onClick={() => openTap(null)} className="chip-link"><HandIcon className="h-5 w-5" />{tx("tapFill")}</button>
             )}
           </div>
           {demoLink}
         </>
       )}
       {hud && <Hud m={metrics} />}
+      <SavedStamp at={stampAt} />
     </main>
   );
 

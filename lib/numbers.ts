@@ -13,6 +13,7 @@ export interface NumberSpan {
   end: number; // token index (exclusive)
 }
 
+import { expandNative, nativeDigitsToAscii, NATIVE_WORDS } from "./native-words";
 const DEVA_DIGITS = "०१२३४५६७८९";
 
 // Devanagari words -> canonical Roman tokens (numbers map straight to digits).
@@ -89,11 +90,11 @@ const AMBIGUOUS = new Set(["saath", "so", "do"]);
 const UNIT_WORDS = new Set(["rupaye", "rupay", "rupee", "rupees", "rs", "ghante", "ghanta", "hazaar", "sau"]);
 
 export function devaDigitsToAscii(s: string): string {
-  return s.replace(/[०-९]/g, (d) => String(DEVA_DIGITS.indexOf(d)));
+  return nativeDigitsToAscii(s.replace(/[०-९]/g, (d) => String(DEVA_DIGITS.indexOf(d))));
 }
 
 export function tokenize(text: string): Token[] {
-  const cleaned = devaDigitsToAscii(text)
+  const cleaned = expandNative(devaDigitsToAscii(text))
     .replace(/(\d),(?=\d)/g, "$1") // 3,500 -> 3500
     .replace(/₹\s*/g, " ")
     .replace(/(\d)([^\d\s.,])/gu, "$1 $2") // 9घंटे / 700rs -> split
@@ -102,7 +103,7 @@ export function tokenize(text: string): Token[] {
     .split(/[^\p{L}\p{M}\p{N}.]+/u)
     .map((t) => t.replace(/^\.+|\.+$/g, ""))
     .filter(Boolean)
-    .map((raw) => ({ raw, norm: DEVA_WORDS[raw] ?? raw.toLowerCase() }));
+    .map((raw) => ({ raw, norm: DEVA_WORDS[raw] ?? NATIVE_WORDS[raw] ?? raw.toLowerCase() }));
 }
 
 function isDigits(s: string): boolean {

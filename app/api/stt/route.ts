@@ -14,8 +14,12 @@ export async function POST(req: Request) {
   if (!key) return NextResponse.json({ error: "no-key" }, { status: 501 });
   if (!allow(`stt:${clientIp(req)}`)) return NextResponse.json({ error: "rate-limited" }, { status: 429 });
   let file: FormDataEntryValue | null;
+  let lang = "hi-IN";
   try {
-    file = (await req.formData()).get("file");
+    const fd = await req.formData();
+    file = fd.get("file");
+    const l = fd.get("lang");
+    if (l === "bn-IN" || l === "mr-IN" || l === "kn-IN" || l === "hi-IN") lang = l;
   } catch {
     return NextResponse.json({ error: "bad-form" }, { status: 400 });
   }
@@ -26,7 +30,7 @@ export async function POST(req: Request) {
   form.append("file", file, file.type.includes("mp4") ? "speech.mp4" : "speech.webm");
   form.append("model", env("SARVAM_STT_MODEL") || "saaras:v4");
   form.append("mode", "codemix");
-  form.append("language_code", "hi-IN");
+  form.append("language_code", lang);
   try {
     const r = await fetch("https://api.sarvam.ai/speech-to-text", {
       method: "POST",

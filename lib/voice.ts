@@ -5,6 +5,9 @@
 // browser voice. After one server failure we stay on the fallback for the session.
 import type { Lang } from "./phrases";
 import { toSpeech } from "./numbers";
+import { bcpOf, getLocale } from "./i18n";
+/** Languages a clip can be spoken in. Hindi text is converted to number words first; the others read digits natively. */
+export type SpeechLang = Lang | "bn" | "mr" | "kn";
 
 export type ListenError = "mic-denied" | "no-mic" | "no-speech-api";
 export type CaptureMode = "both" | "recorder" | "speech-only" | "none";
@@ -187,7 +190,7 @@ export function startTurn(opts: {
 
       if (Recognition) {
         recog = new Recognition();
-        recog.lang = "hi-IN";
+        recog.lang = bcpOf(getLocale());
         recog.interimResults = true;
         recog.continuous = true;
         recog.maxAlternatives = 1;
@@ -235,6 +238,7 @@ async function sarvamTranscribe(blob: Blob): Promise<string | null> {
   try {
     const form = new FormData();
     form.append("file", blob, blob.type.includes("mp4") ? "speech.mp4" : "speech.webm");
+    form.append("lang", bcpOf(getLocale()));
     const r = await fetch("/api/stt", { method: "POST", body: form, signal: AbortSignal.timeout(5000) });
     if (!r.ok) return null;
     const data = (await r.json()) as { transcript?: string };
@@ -291,7 +295,7 @@ function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
 
 export const hasHindiVoice = () => typeof window !== "undefined" && "speechSynthesis" in window && !!pickVoice("hi-IN");
 
-const BCP: Record<string, string> = { hi: "hi-IN", en: "en-IN", bn: "bn-IN" };
+const BCP: Record<string, string> = { hi: "hi-IN", en: "en-IN", bn: "bn-IN", mr: "mr-IN", kn: "kn-IN" };
 
 function browserSpeak(text: string, lang: string): Promise<void> {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return Promise.resolve();
@@ -300,6 +304,7 @@ function browserSpeak(text: string, lang: string): Promise<void> {
     u.lang = BCP[lang] ?? "hi-IN";
     const v = pickVoice(u.lang);
     if (v) u.voice = v;
+    else if (lang !== "hi" && lang !== "en") return resolve(); // no browser voice for this language: the caption on screen carries it
     u.rate = 0.95;
     const timer = setTimeout(resolve, 2500 + text.length * 110); // some browsers never fire onend
     u.onend = u.onerror = () => {
@@ -359,7 +364,7 @@ function playSrc(src: string): Promise<boolean> {
 
 export interface SpeakClip {
   text: string;
-  lang?: Lang | "bn";
+  lang?: SpeechLang;
 }
 
 /**
@@ -377,7 +382,10 @@ export async function speakClips(
 ): Promise<number | null> {
   stopSpeaking();
   const gen = generation;
-  const spoken = clips.map((c) => ({ text: toSpeech(c.text), lang: c.lang ?? "hi" }));
+  const spoken = clips.map((c) => {
+    const lang: SpeechLang = c.lang ?? getLocale();
+    return { text: lang === "hi" ? toSpeech(c.text) : c.text, lang };
+  });
   const sources = spoken.map((c) => sourceFor(c.text, c.lang, opts.server));
   if (opts.filler && spoken.length) {
     const ready = await Promise.race([sources[0].then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), opts.filler!.afterMs))]);
@@ -405,7 +413,7 @@ export async function speakClips(
   return null;
 }
 
-export async function speak(text: string, opts: { server: boolean; lang?: Lang | "bn" }): Promise<void> {
+export async function speak(text: string, opts: { server: boolean; lang?: SpeechLang }): Promise<void> {
   await speakClips([{ text, lang: opts.lang }], opts);
 }
 

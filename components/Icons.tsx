@@ -100,3 +100,6 @@ export const PlayIcon = ({ className }: P) => (
 export const ArrowIcon = ({ className }: P) => (
   <svg {...base} strokeWidth={2.2} className={className}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
 );
+export const LogoutIcon = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M9 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H9M14 8l4 4-4 4M18 12H9.5" /></svg>
+);

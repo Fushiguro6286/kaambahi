@@ -2,6 +2,7 @@
 
 import type { DayStatus } from "@/lib/ledger";
 import { isoDate } from "@/lib/extract";
+import { MONTHS as I_MONTHS, WEEKDAYS as I_WEEKDAYS, useLocale, useT } from "@/lib/i18n";
 
 const COLORS: Record<DayStatus, string> = {
   paid: "day-paid",
@@ -22,6 +23,8 @@ interface Props {
 }
 
 export default function Calendar({ month, statuses, tampered, selected, onSelect, onMonthChange }: Props) {
+  const [loc] = useLocale();
+  const tx = useT();
   const y = month.getFullYear();
   const m = month.getMonth();
   const lead = (new Date(y, m, 1).getDay() + 6) % 7;
@@ -33,11 +36,11 @@ export default function Calendar({ month, statuses, tampered, selected, onSelect
     <div className="rounded-3xl bg-white p-4">
       <div className="mb-2 flex items-center justify-between">
         <button type="button" onClick={() => onMonthChange(-1)} className="grid h-11 w-11 place-items-center rounded-full border border-gray-200 bg-gray-50 text-2xl text-sky-800" aria-label="पिछला महीना (previous month)">‹</button>
-        <p className="font-serif text-xl font-bold text-ink">{MONTHS[m]} <span className="text-gray-500">{y}</span></p>
+        <p className="font-serif text-xl font-bold text-ink">{I_MONTHS[loc][m]} <span className="text-gray-500">{y}</span></p>
         <button type="button" onClick={() => onMonthChange(1)} className="grid h-11 w-11 place-items-center rounded-full border border-gray-200 bg-gray-50 text-2xl text-sky-800" aria-label="अगला महीना (next month)">›</button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center">
-        {WEEKDAYS.map((w) => <div key={w} className="text-xs text-gray-500">{w}</div>)}
+        {I_WEEKDAYS[loc].map((w) => <div key={w} className="text-xs text-gray-500">{w}</div>)}
         {cells.map((d, i) =>
           d ? (
             <button
@@ -55,11 +58,11 @@ export default function Calendar({ month, statuses, tampered, selected, onSelect
         )}
       </div>
       <div className="mt-3 flex flex-wrap justify-center gap-3 text-xs">
-        <span><span className="inline-block h-3 w-3 rounded-sm bg-green-600" /> पूरा मिला</span>
-        <span><span className="inline-block h-3 w-3 rounded-sm bg-red-500" /> बाकी है</span>
-        <span><span className="inline-block h-3 w-3 rounded-sm bg-amber-400" /> अधूरा</span>
-        <span><span className="inline-block h-3 w-3 rounded-sm border border-dashed border-gray-400" /> दर्ज नहीं</span>
-        {!!tampered?.size && <span className="font-bold text-red-700"><span className="inline-block h-3 w-3 rounded bg-red-700" /> बदला गया</span>}
+        <span><span className="inline-block h-3 w-3 rounded-sm bg-green-600" /> {tx("lgPaid")}</span>
+        <span><span className="inline-block h-3 w-3 rounded-sm bg-red-500" /> {tx("lgOwed")}</span>
+        <span><span className="inline-block h-3 w-3 rounded-sm bg-amber-400" /> {tx("lgIncomplete")}</span>
+        <span><span className="inline-block h-3 w-3 rounded-sm border border-dashed border-gray-400" /> {tx("lgNone")}</span>
+        {!!tampered?.size && <span className="font-bold text-red-700"><span className="inline-block h-3 w-3 rounded bg-red-700" /> {tx("lgTampered")}</span>}
       </div>
     </div>
   );
