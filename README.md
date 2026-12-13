@@ -9,6 +9,8 @@ worker-recorded evidence for a registered union or employer to check and sign. *
 
 Pitch deck: [docs/KaamBahi-pitch-deck.pdf](docs/KaamBahi-pitch-deck.pdf)
 
+Website: [kaambahi.vercel.app/welcome](https://kaambahi.vercel.app/welcome). Phone app: open [kaambahi.vercel.app](https://kaambahi.vercel.app) in Chrome and use "Install app" / "Add to Home screen".
+
 ## The problem
 
 - **Registration needs proof of days.** Under the Code on Social Security, 2020, in force since 21 Nov 2025 (as notified by the
