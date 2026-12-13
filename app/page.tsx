@@ -13,7 +13,7 @@ import { endSession, startSession } from "@/lib/auth";
 import { LOGOUT_EVENT } from "@/components/AuthGate";
 import { useT } from "@/lib/i18n";
 import { RECORD_DAYS_REQUIRED } from "@/lib/config";
-import { ArrowIcon, LogoutIcon, PlusIcon, TrashIcon, UsersIcon, AbacusIcon, BookIcon, CheckIcon, CrossIcon, FlaskIcon, GearIcon, HandIcon, HandshakeIcon, ScrollIcon } from "@/components/Icons";
+import { ArrowIcon, LogoutIcon, PlusIcon, TrashIcon, UsersIcon, AbacusIcon, BookIcon, CheckIcon, CrossIcon, FlaskIcon, GearIcon, HandIcon, HandshakeIcon, ScrollIcon, WarnIcon } from "@/components/Icons";
 import EntryCard from "@/components/EntryCard";
 import SlotChips from "@/components/SlotChips";
 import Hud, { type HudMetrics } from "@/components/Hud";
@@ -401,6 +401,9 @@ export default function Home() {
       }
       case "HELP":
         return void (await say(P.help));
+      case "COMPLAINT":
+        void say({ hi: "बाकी मज़दूरी का हिसाब खोल रहे हैं। यह यूनियन या श्रम विभाग को दिखाएँ।", en: "Opening your unpaid-wage summary to show a union or the Labour Department." });
+        return router.push("/shikayat");
       case "CANCEL":
         return void (await say(P.discarded));
       case "RECONCILE":
@@ -1096,6 +1099,10 @@ export default function Home() {
               <HandshakeIcon className="h-8 w-8" />
               <span><span className="block font-serif text-xl font-bold leading-tight">{tx("tileSettle")}</span><span className="text-xs opacity-80">settle up with the contractor</span></span>
             </button>
+            <Link href="/shikayat" className="tile tile-brick col-span-2 flex items-center gap-3 !py-4">
+              <WarnIcon className="h-8 w-8" />
+              <span><span className="block font-serif text-xl font-bold leading-tight">{tx("tileComplaint")}</span><span className="text-xs opacity-80">unpaid wages: where and how to complain</span></span>
+            </Link>
           </div>
 
           <div className="flex items-center justify-between">

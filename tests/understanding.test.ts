@@ -134,6 +134,8 @@ describe("intents", () => {
     ["record banao", "GET_RECORD"],
     ["pichhla hatao", "UNDO_LAST"],
     ["madad", "HELP"],
+    ["shikayat karni hai", "COMPLAINT"],
+    ["मालिक की शिकायत करनी है", "COMPLAINT"],
     ["aaj 9 ghante kaam kiya", "LOG_WORK"],
   ])("%s -> %s", (t, i) => expect(detectIntent(t).intent).toBe(i));
 

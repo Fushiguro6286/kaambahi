@@ -16,7 +16,7 @@ export default function TapKeypad({ value, onChange, maxLength = 6, label, mask 
     else if (value.length < maxLength) onChange(value === "0" ? k : value + k);
   };
   return (
-    <div className="w-full">
+    <div className="w-full" data-keypad>
       {label && <p className="mb-1 text-center text-sm text-gray-600">{label}</p>}
       <div className="mb-3 grid min-h-[3.5rem] place-items-center rounded-2xl border border-gray-300 bg-white py-2 text-center font-serif text-4xl font-extrabold tracking-widest text-ink shadow-inner" aria-live="polite">
         {mask ? (

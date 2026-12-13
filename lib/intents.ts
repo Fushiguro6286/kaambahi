@@ -3,7 +3,7 @@ import { tokenize, type Token } from "./numbers";
 
 export type Intent =
   | "LOG_WORK" | "CORRECT" | "UNDO_LAST" | "CANCEL" | "QUERY_BALANCE" | "QUERY_DAYS" | "HISAAB"
-  | "GET_RECORD" | "RECONCILE" | "CONFIRM_SAATHI" | "SWITCH_PROFILE" | "HELP";
+  | "GET_RECORD" | "RECONCILE" | "CONFIRM_SAATHI" | "SWITCH_PROFILE" | "HELP" | "COMPLAINT";
 
 export interface IntentHit {
   intent: Intent;
@@ -33,6 +33,7 @@ export function detectIntent(text: string): IntentHit {
     const name = nameBefore(tokens, ["se"]);
     return name ? { intent: "RECONCILE", name } : { intent: "RECONCILE" };
   }
+  if (has(n, ["shikayat", "shikaayat", "sikayat", "complaint", "complain"])) return { intent: "COMPLAINT" };
   if (has(n, ["hisaab", "hisab", "hisaap", "account"])) return { intent: "HISAAB" };
   if (has(n, ["saboot", "sabut", "record", "certificate", "praman", "proof"])) return { intent: "GET_RECORD" };
   if (has(n, ["confirm", "pushti", "gawahi", "gavahi"]) && has(n, ["karwao", "karao", "karvao", "karwana", "se"]))

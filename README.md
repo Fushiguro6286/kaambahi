@@ -36,6 +36,7 @@ Website: [kaambahi.vercel.app/welcome](https://kaambahi.vercel.app/welcome). Pho
 | **Work Record** (`/record`) | Bilingual and printable, with a watermark on every page. It shows a per-day table with bands, totals, a "Board form ke liye details" block (deliberately *not* a form), a signer block, and a QR. "Record sunao" reads it in 3 lines or fewer. |
 | **Verifier** (`/v#…`) | Client-only WebCrypto check against committed public keys: green **VALID** or red **INVALID**, plus the masked name, period, days by band, saathi count and signer. It never shows wages, employer names or audio. |
 | **Hisaab milao** | The contractor speaks into the same mic ("tere 18 din hue, 6,000 diye"). The app answers with the difference in two lines and a side-by-side table. A promise is saved as a signed *vaada* note. A denial offers "यूनियन साथी को दिखाएँ?". The other person's audio is never stored, and nobody is contacted. |
+| **Shikayat** (`/shikayat`) | Say *"shikayat karni hai"* or tap the red tile. For each employer who still owes money it shows the days, agreed rate, earned, received, owed, same-day days, co-worker confirmations, voice notes, and the date to file by (3 years, Code on Wages s.45(6)). It also lists where to take it: your union (s.45(4)), the SAMADHAN portal (free, or through a CSC or UMANG), or the state Labour Department, each with its source. It is a printable summary of the worker's own ledger, not an official form, and the app sends it nowhere. |
 | **Union review** (`/union/review`) | Behind a signer PIN. Shows the queue of submitted records, days by band, sites, ▶ 3 voices and "Record sunao". Approve or reject with a reason in a plain textarea (dictate it with Wispr Flow). Approval re-signs the record, and the worker then sees "यूनियन ने जाँच की ✓". |
 | **Saathi** (`/s#token`) | A co-worker scans the worker's QR in person and gets a Bengali page with ▶ শুনুন and big ✅ হ্যাঁ / ❌ না buttons. The server signs the answer, and the worker's phone picks it up within 1.5 s. |
 | **Household** | Each person has their own profile and keypad PIN, so a woman's days are hers. "Sunita bhi thi" also credits the day to Sunita's own record. The installed app shows a neutral name ("Diary") and icon. |
@@ -143,7 +144,7 @@ WhatsApp messages, SMS or calls, and never contacts a contractor.
 ## Tests
 
 ```bash
-npm test        # vitest: 204 tests
+npm test        # vitest: 211 tests
 npm run build   # production build, no .env needed
 ```
 
@@ -156,6 +157,7 @@ npm run build   # production build, no .env needed
 | `union` | Submissions, the signer PIN, and approve/reject routes |
 | `demo` | `/api/demo/seed` gating and the signed demo evidence |
 | `household` | Profiles, soft delete and restore codes, saathi tokens, answers and reciprocity |
+| `complaint` | Wage-claim summary per employer, evidence counts and the 3-year filing date |
 | `server`, `elevenlabs` | Env handling, rate limiting, the JSONL store, signing modes and the ElevenLabs request |
 
 CI (`.github/workflows/ci.yml`) runs type checks, tests and a Docker smoke test with no `.env`.
