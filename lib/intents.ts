@@ -29,7 +29,10 @@ export function detectIntent(text: string): IntentHit {
   const tokens = tokenize(text);
   const n = tokens.map((t) => t.norm);
 
-  if (has(n, ["milao", "milaao", "milan", "reconcile"]) && has(n, ["hisaab", "hisab", "hisaap"])) return { intent: "RECONCILE" };
+  if (has(n, ["milao", "milaao", "milan", "reconcile"]) && has(n, ["hisaab", "hisab", "hisaap"])) {
+    const name = nameBefore(tokens, ["se"]);
+    return name ? { intent: "RECONCILE", name } : { intent: "RECONCILE" };
+  }
   if (has(n, ["hisaab", "hisab", "hisaap", "account"])) return { intent: "HISAAB" };
   if (has(n, ["saboot", "sabut", "record", "certificate", "praman", "proof"])) return { intent: "GET_RECORD" };
   if (has(n, ["confirm", "pushti", "gawahi", "gavahi"]) && has(n, ["karwao", "karao", "karvao", "karwana", "se"]))

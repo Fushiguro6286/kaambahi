@@ -74,6 +74,10 @@ export const P = {
       : { hi: `कुल ${n(amount)} बाकी है।`, en: `${n(amount)} is owed in total.` },
   days: (days: number) => ({ hi: `इस महीने ${days} दिन काम दर्ज है।`, en: `${days} work days recorded this month.` }),
   demoLoaded: { hi: "डेमो डेटा लोड हो गया।", en: "Demo data loaded." },
+  reconcileAsk: (employer: string) => ({ hi: `${employer} का हिसाब। ठेकेदार जी, माइक दबाकर बोलिए।`, en: `${employer}'s account. Contractor, hold the mic and speak.` }),
+  nothingToReconcile: { hi: "मिलाने को कोई हिसाब नहीं है।", en: "There is no account to compare." },
+  vaadaSaved: (when: Line, amount: number) => ({ hi: `वादा दर्ज: ${when.hi} ${n(amount)}।`, en: `Promise saved: ${when.en}, ${n(amount)}.` }),
+  showUnion: { hi: "यूनियन साथी को दिखाएँ?", en: "Show this to a union saathi?" },
 };
 
 export type Slot = "date" | "employer" | "hours" | "rate" | "kharchi" | "advance" | "paid" | "coworkers" | "confirm";

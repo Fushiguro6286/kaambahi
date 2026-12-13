@@ -5,6 +5,7 @@ import { hisaabLine, P, readBackClips, type Line } from "./phrases";
 import { buildDemo, DEMO_SENTENCE } from "./seed";
 import { baakiFor, daysThisMonth, totalBaaki, weeklyHisaab } from "./hisaab";
 import { EXTRA_LINES } from "./phrases-extra";
+import { compareClaim, extractClaim } from "./reconcile";
 
 export interface PrerenderLine {
   lang: "hi" | "bn";
@@ -35,6 +36,10 @@ export async function prerenderLines(from = new Date(), days = 14): Promise<Prer
     const r = baakiFor(entries, "Rathore ji");
     if (r) add(P.balance(r.employer, r.baaki).hi);
     add(P.days(daysThisMonth(entries, now)).hi);
+    if (r) {
+      add(P.reconcileAsk(r.employer).hi);
+      for (const l of compareClaim(extractClaim("tere 18 din hue, 6,000 diye", now), entries, r.employer).speech) add(l.hi);
+    }
   }
   return [...out.values()];
 }

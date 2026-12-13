@@ -32,6 +32,7 @@ import {
 import { detectIntent, type IntentHit } from "@/lib/intents";
 import {
   addEntry,
+  balances,
   clearAll,
   knownNames,
   live,
@@ -50,9 +51,11 @@ import { formatINR, parseHindiNumber } from "@/lib/numbers";
 import { hisaabLine, P, readBackClips, SLOT_FIELD, type Clip, type Lang, type Line, type Slot } from "@/lib/phrases";
 import { hasBrowserSTT, loadManifest, speakClips, stopSpeaking, playEarcon, tts, warmMicIfGranted, type TurnResult } from "@/lib/voice";
 import { putAudio } from "@/lib/audiostore";
+import { BAND_LABEL } from "@/lib/bands";
 import DemoStamp from "@/components/DemoStamp";
 import { flushPending, requestReceipt } from "@/lib/receipts";
 import { loadDemo } from "@/lib/seed";
+import { bandWords, compareClaim, extractClaim, vaadaNote, type Comparison } from "@/lib/reconcile";
 
 type Input =
   | { kind: "voice"; r: TurnResult; slot: Slot | null; auto: boolean }
@@ -72,7 +75,8 @@ export default function Home() {
   const [activeSlot, setActiveSlot] = useState<Slot | null>(null);
   const [draft, setDraft] = useState<Fields | null>(null);
   const [liveFields, setLiveFields] = useState<Fields | null>(null);
-  const [buttons, setButtons] = useState<"confirm" | "which" | null>(null);
+  const [buttons, setButtons] = useState<"confirm" | "which" | "union" | null>(null);
+  const [reconcile, setReconcile] = useState<{ employer: string; cmp: Comparison | null } | null>(null);
   const [tap, setTap] = useState<{ open: boolean; initial: Fields | null; transcript: string }>({ open: false, initial: null, transcript: "" });
   const [hisaab, setHisaab] = useState<Hisaab | null>(null);
   const [voiceOK, setVoiceOK] = useState(true);
@@ -258,6 +262,7 @@ export default function Home() {
   async function runFlow(first: Input) {
     flowBusy.current = true;
     setBusy(true);
+    setReconcile(null);
     tts.serverChars = 0;
     setMetrics((m) => ({ ...m, audioSeconds: first.kind === "voice" && prov.current.sarvam && first.r.audio ? first.r.audio.size / 4000 : 0 }));
     try {
@@ -326,8 +331,10 @@ export default function Home() {
         return void (await say(P.help));
       case "CANCEL":
         return void (await say(P.discarded));
+      case "RECONCILE":
+        return reconcileFlow(hit.name);
       default:
-        return void (await say(P.notYet)); // RECONCILE, CONFIRM_SAATHI, SWITCH_PROFILE arrive in later phases
+        return void (await say(P.notYet)); // CONFIRM_SAATHI, SWITCH_PROFILE arrive in later phases
     }
   }
 
@@ -468,6 +475,49 @@ export default function Home() {
       await say(P.askAgain, { listenAfter: true });
     }
     openTap(f, transcript);
+  }
+
+  /** "Hisaab milao": the contractor speaks, the worker hears the difference. Their audio is never kept. */
+  async function reconcileFlow(name?: string) {
+    const e = entriesRef.current;
+    const employer = (name ? baakiFor(e, name)?.employer : null) ?? balances(e)[0]?.employer;
+    if (!employer) return void (await say(P.nothingToReconcile));
+    setReconcile({ employer, cmp: null });
+    const workerLang = lang.current;
+    await say(P.reconcileAsk(employer));
+    for (let tries = 0; tries < 2; tries++) {
+      const inp = await nextInput(); // the contractor presses the same mic
+      if (inp.kind === "button") {
+        if (inp.v !== "cancel") continue;
+        setReconcile(null);
+        return void (await say(P.discarded));
+      }
+      lang.current = workerLang; // answer the worker, whatever language the contractor used
+      const text = inp.r.transcript; // inp.r.audio is dropped here on purpose
+      if (!text) {
+        await say(P.notClear);
+        continue;
+      }
+      const claim = extractClaim(text);
+      const cmp = compareClaim(claim, entriesRef.current, employer);
+      setReconcile({ employer, cmp });
+      await say(cmp.speech.map((l) => ({ slot: "confirm" as const, ...l })));
+      const note = vaadaNote(claim, cmp);
+      if (note && claim.promise_text) {
+        const blank: Fields = { date: isoDate(new Date()), employer_name: employer, site: siteFor(entriesRef.current, employer), hours: null, agreed_rate_inr: null, advance_inr: null, paid_inr: null, coworkers: [] };
+        const v = await addEntry(blank, "हिसाब मिलाओ · vaada", { kind: "vaada", note, status: "complete", extractor: "rules", demo: workerRef.current?.demo });
+        if (v) void requestReceipt(v, entriesRef.current.length).then(refresh);
+        refresh();
+        await say(v ? P.vaadaSaved(claim.promise_text, Math.max(0, cmp.theirs.baaki ?? cmp.mine.baaki)) : P.saveFailed);
+      }
+      if (claim.stance === "deny" || claim.stance === "refuse") {
+        setButtons("union");
+        const { text: t, button } = await askAndHear(P.showUnion);
+        setButtons(null);
+        if ((button?.v ?? classifyAnswer(t)) === "yes") router.push("/record");
+      }
+      return;
+    }
   }
 
   async function discard() {
@@ -679,6 +729,61 @@ export default function Home() {
             />
           )}
 
+          {reconcile && (
+            <section className="space-y-3 rounded-3xl bg-white p-4 shadow-lg" aria-live="polite">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xl font-bold">🤝 ठेकेदार का हिसाब — बोलिए</p>
+                  <p className="text-sm text-gray-600">{reconcile.employer} · फ़ोन उन्हें दीजिए, वे 🎤 दबाकर बोलें। उनकी आवाज़ सेव नहीं होती। (Their voice is not saved.)</p>
+                </div>
+                <button type="button" aria-label="बंद करो (close)" className="text-2xl"
+                  onClick={() => (flowBusy.current ? push({ kind: "button", v: "cancel" }) : setReconcile(null))}>✖</button>
+              </div>
+              {reconcile.cmp && (
+                <>
+                  <table className="w-full text-center text-sm">
+                    <thead>
+                      <tr className="text-xs text-gray-600">
+                        <th />
+                        <th className="p-1">मेरा रिकॉर्ड<br />My record</th>
+                        <th className="p-1">ठेकेदार का कहना<br />They say</th>
+                        <th className="p-1">फ़र्क<br />Gap</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {reconcile.cmp.rows.map((r) => {
+                        const fmt = (v: number | null) => (v === null ? "—" : `${r.money ? "₹" : ""}${formatINR(v)}`);
+                        return (
+                          <tr key={r.label.en} className="border-t">
+                            <th className="p-1 text-left">{r.label.hi}<br /><span className="text-xs font-normal text-gray-500">{r.label.en}</span></th>
+                            <td className="p-1 text-lg font-bold">{fmt(r.mine)}</td>
+                            <td className="p-1 text-lg">{fmt(r.theirs)}</td>
+                            <td className={`p-1 text-lg font-bold ${r.diff ? "text-red-600" : "text-green-700"}`}>{r.diff === null ? "—" : r.diff ? fmt(Math.abs(r.diff)) : "✓"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  {reconcile.cmp.disputed.map((d) => (
+                    <p key={d.date} className="rounded-xl bg-orange-50 p-2 text-sm">
+                      📅 {d.date.split("-").reverse().join("/")}: {d.band ? `${bandWords(d.band)} · ${BAND_LABEL[d.band].en}` : "आपके रिकॉर्ड में भी नहीं · not in your record"}
+                      {d.saathi.length > 0 && ` · 👥 ${d.saathi.join(", ")}`}
+                    </p>
+                  ))}
+                  <p className="text-xs text-gray-500">
+                    🧾 {reconcile.cmp.sameDay} दिन उसी दिन दर्ज{reconcile.cmp.saathi.map((s) => ` · ${s.days} दिन ${s.name} ने पुष्टि की`).join("")}
+                  </p>
+                </>
+              )}
+              {buttons === "union" && (
+                <div className="flex gap-3">
+                  <button type="button" onClick={() => push({ kind: "button", v: "no" })} className="flex-1 rounded-3xl bg-gray-100 py-4 text-xl">✖ नहीं</button>
+                  <button type="button" onClick={() => push({ kind: "button", v: "yes" })} className="flex-[2] rounded-3xl bg-emerald-600 py-4 text-xl font-bold text-white">🪪 यूनियन को दिखाओ</button>
+                </div>
+              )}
+            </section>
+          )}
+
           {hisaab && (
             <section className="grid grid-cols-3 gap-2 rounded-3xl bg-white p-4 text-center shadow-lg">
               <p className="col-span-3 text-sm text-gray-600">पिछले 7 दिन · {formatINR(hisaab.days)} दिन काम</p>
@@ -716,6 +821,10 @@ export default function Home() {
               className="rounded-3xl bg-emerald-600 py-6 text-xl font-bold text-white shadow-lg disabled:opacity-50">
               <span className="block text-4xl" aria-hidden>📜</span>मेरा सबूत
             </button>
+            <button type="button" disabled={busy} onClick={() => void runFlowFor({ intent: "RECONCILE" })}
+              className="col-span-2 rounded-3xl bg-amber-600 py-4 text-xl font-bold text-white shadow-lg disabled:opacity-50">
+              🤝 हिसाब मिलाओ <span className="text-sm font-normal">(settle up)</span>
+            </button>
           </div>
 
           <div className="flex items-center justify-between">
@@ -735,10 +844,14 @@ export default function Home() {
     if (flowBusy.current) return;
     flowBusy.current = true;
     setBusy(true);
+    setReconcile(null);
     try {
       await handleIntent(hit);
     } finally {
       flowBusy.current = false;
+      queue.current = [];
+      waiter.current = null;
+      setButtons(null);
       setBusy(false);
     }
   }

@@ -43,15 +43,15 @@ export function daysAgo(n: number, now = new Date()): string {
 }
 
 const DATE_WORDS: Record<string, number> = { aaj: 0, today: 0, kal: 1, yesterday: 1, parso: 2, parson: 2, parsoon: 2 };
-const WEEKDAYS: Record<string, number> = {
+export const WEEKDAYS: Record<string, number> = {
   ravivar: 0, itwar: 0, itvaar: 0, sunday: 0, somvar: 1, somwar: 1, monday: 1, mangalvar: 2, mangalwar: 2, tuesday: 2,
   budhvar: 3, budhwar: 3, wednesday: 3, guruvar: 4, guruwar: 4, brihaspativar: 4, thursday: 4,
   shukravar: 5, shukrawar: 5, friday: 5, shanivar: 6, shaniwar: 6, saturday: 6,
 };
-const MONTHS: Record<string, number> = {};
+export const MONTHS: Record<string, number> = {};
 ["january|jan", "february|feb", "march|mar", "april|apr", "may", "june|jun", "july|jul", "august|aug", "september|sep|sept",
   "october|oct", "november|nov", "december|dec|disambar"].forEach((m, i) => m.split("|").forEach((w) => (MONTHS[w] = i)));
-const DATE_UNIT = new Set(["tareekh", "tarikh", "tarik", "taarikh", "date"]);
+export const DATE_UNIT = new Set(["tareekh", "tarikh", "tarik", "taarikh", "date"]);
 
 /** Future talk ("kal aaunga", "de dunga") is a promise, not a log. */
 const FUTURE = /(unga|ungi|oonga|oongi|enge|egi|ega|ूंगा|ूँगा|ूंगी|ेंगे|ेगा|ेगी)$/u;
@@ -64,7 +64,7 @@ interface DateHit {
 }
 
 /** Most recent date (today or earlier) with this day-of-month and optional month. */
-function explicitDate(day: number, month: number | null, now: Date): string | null {
+export function explicitDate(day: number, month: number | null, now: Date): string | null {
   if (day < 1 || day > 31) return null;
   const d = new Date(now.getFullYear(), month ?? now.getMonth(), day);
   if (d.getDate() !== day) return null;
@@ -156,7 +156,7 @@ function cueGroups(tokens: Token[]): CueGroup[] {
  * Give every cue group one number. Adjacent numbers win; with numbers on both sides the speaker's own habit in this
  * sentence decides ("rate 600, kharchi 200" is prefix; "700 tay, 200 advance" is postfix, the Hindi default).
  */
-function classifyNumbers(tokens: Token[], spans: NumberSpan[]): { span: NumberSpan; cat: NumericField | null; money: boolean }[] {
+export function classifyNumbers(tokens: Token[], spans: NumberSpan[]): { span: NumberSpan; cat: NumericField | null; money: boolean }[] {
   const groups = cueGroups(tokens);
   const spanEndingAt = (k: number) => spans.findIndex((s) => s.end - 1 === k);
   const spanStartingAt = (k: number) => spans.findIndex((s) => s.start === k);

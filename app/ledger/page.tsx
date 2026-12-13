@@ -82,7 +82,14 @@ export default function LedgerPage() {
 
       {selected &&
         (dayEntries.length ? (
-          dayEntries.map((e) => (
+          dayEntries.map((e) =>
+            e.kind === "vaada" || e.kind === "note" ? (
+              <div key={e.id} className="space-y-1 rounded-3xl bg-amber-50 p-4 shadow">
+                <BandBadge entry={e} />
+                <p className="text-lg font-semibold">📝 {e.note}</p>
+                <p className="break-all font-mono text-xs text-gray-600">🔗 {e.hash.slice(0, 16)}…</p>
+              </div>
+            ) : (
             <EntryCard
               key={e.id}
               fields={e}
