@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import MicButton from "./MicButton";
 import TapKeypad from "./TapKeypad";
-import { listen, speak, type ListenHandle } from "@/lib/voice";
+import { useHoldToTalk } from "./useHoldToTalk";
+import { speak, speakClips, stopSpeaking, warmMic } from "@/lib/voice";
 import { P } from "@/lib/phrases";
 import { tokenize } from "@/lib/numbers";
 import { saveWorker, type Worker } from "@/lib/ledger";
@@ -19,27 +20,31 @@ const TRADES = [
 ];
 const NAME_FILLER = new Set(["mera", "meri", "naam", "hai", "main", "hoon", "hu", "my", "name", "is", "i", "am"]);
 
-type Step = "start" | "name" | "trade" | "pin";
+type Step = "start" | "consent" | "name" | "trade" | "pin";
+
+/** First-run consent, about 30 s spoken, in plain words. */
+const CONSENT = [P.consent1, P.consent2, P.consent3, P.consent4, P.consent5, P.consent6, P.consent7];
 
 export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam: boolean; serverTTS: boolean; onDone: (w: Worker) => void }) {
   const [step, setStep] = useState<Step>("start");
   const [name, setName] = useState("");
   const [trade, setTrade] = useState("");
   const [pin, setPin] = useState("");
-  const [listening, setListening] = useState(false);
-  const [level, setLevel] = useState(0);
   const [caption, setCaption] = useState("");
-  const handle = useRef<ListenHandle | null>(null);
+  const [consentedAt, setConsentedAt] = useState("");
+  const onText = useRef<(t: string) => void>(() => undefined);
+  const talk = useHoldToTalk({
+    useSarvam,
+    onTurn: (r) => {
+      if (r.transcript) onText.current(r.transcript);
+      else if (r.error) setCaption(r.error === "no-speech-api" ? P.noSpeechApi.hi : P.micDenied.hi);
+    },
+  });
 
-  async function ask(line: string, onText: (t: string) => void) {
+  async function ask(line: string, handler: (t: string) => void) {
+    onText.current = handler;
     setCaption(line);
     await speak(line, { server: serverTTS });
-    setListening(true);
-    handle.current = listen({ useSarvam, onLevel: setLevel, onInterim: onText });
-    const r = await handle.current.result;
-    setListening(false);
-    if (r.transcript) onText(r.transcript);
-    else if (r.error) setCaption(r.error === "no-speech-api" ? P.noSpeechApi.hi : P.micDenied.hi);
   }
 
   const cleanName = (t: string) =>
@@ -55,18 +60,16 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
   const askTrade = () => void ask(P.askTrade.hi, (t) => setTrade(matchTrade(t)));
 
   const goTrade = () => {
-    handle.current?.stop();
     setStep("trade");
     askTrade();
   };
   const goPin = () => {
-    handle.current?.stop();
     setStep("pin");
     setCaption(P.askPin.hi);
     void speak(P.askPin.hi, { server: serverTTS });
   };
   const finish = () => {
-    const w: Worker = { name: name.trim(), trade: trade.trim(), pin, created_at: new Date().toISOString() };
+    const w: Worker = { name: name.trim(), trade: trade.trim(), pin, created_at: new Date().toISOString(), consented_at: consentedAt };
     saveWorker(w);
     void speak(P.welcome(w.name).hi, { server: serverTTS });
     onDone(w);
@@ -82,8 +85,8 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
         <button
           type="button"
           onClick={() => {
-            setStep("name");
-            askName();
+            setStep("consent");
+            void speakClips(CONSENT.map((l) => ({ text: l.hi })), { server: serverTTS });
           }}
           className="w-full rounded-3xl bg-saffron py-8 text-3xl font-bold text-white shadow-lg"
         >
@@ -91,9 +94,36 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
         </button>
       )}
 
+      {step === "consent" && (
+        <div className="space-y-3">
+          <ul className="space-y-2 rounded-2xl bg-white p-4 text-lg shadow">
+            {CONSENT.slice(1, 6).map((l) => (
+              <li key={l.en}>
+                {l.hi}
+                <span className="block text-xs text-gray-500">{l.en}</span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => {
+              stopSpeaking();
+              setConsentedAt(new Date().toISOString());
+              setStep("name");
+              void warmMic(); // ask for the mic now, during onboarding, and keep it warm
+              askName();
+            }}
+            className={big}
+          >
+            ✅ ठीक है, आगे (I agree)
+          </button>
+        </div>
+      )}
+
       {step === "name" && (
         <div className="space-y-4">
-          <MicButton size="md" state={listening ? "listening" : "idle"} level={level} onClick={() => (listening ? handle.current?.stop() : askName())} />
+          <MicButton size="md" state={talk.listening ? "listening" : "idle"} level={talk.level} onPressStart={talk.pressStart} onPressEnd={talk.pressEnd} />
+          {talk.interim && <p className="text-center text-gray-600">🗣 {talk.interim}</p>}
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -109,7 +139,7 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
 
       {step === "trade" && (
         <div className="space-y-4">
-          <MicButton size="md" state={listening ? "listening" : "idle"} level={level} onClick={() => (listening ? handle.current?.stop() : askTrade())} />
+          <MicButton size="md" state={talk.listening ? "listening" : "idle"} level={talk.level} onPressStart={talk.pressStart} onPressEnd={talk.pressEnd} />
           <div className="grid grid-cols-2 gap-2">
             {TRADES.map((t) => (
               <button

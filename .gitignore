@@ -10,3 +10,5 @@ npm-debug.log*
 .vercel
 .qodo/
 .impeccable/
+/data
+*.jsonl

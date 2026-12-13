@@ -15,12 +15,13 @@ const MONTHS = ["जनवरी", "फरवरी", "मार्च", "अप
 interface Props {
   month: Date; // any day in the month to show
   statuses: Map<string, DayStatus>;
+  tampered?: Set<string>; // dates with an altered entry: always red, whatever else is true
   selected: string | null;
   onSelect: (date: string) => void;
   onMonthChange: (delta: number) => void;
 }
 
-export default function Calendar({ month, statuses, selected, onSelect, onMonthChange }: Props) {
+export default function Calendar({ month, statuses, tampered, selected, onSelect, onMonthChange }: Props) {
   const y = month.getFullYear();
   const m = month.getMonth();
   const lead = (new Date(y, m, 1).getDay() + 6) % 7;
@@ -43,10 +44,10 @@ export default function Calendar({ month, statuses, selected, onSelect, onMonthC
               key={d}
               type="button"
               onClick={() => onSelect(d)}
-              aria-label={`${d} ${statuses.get(d) ?? "none"}`}
-              className={`aspect-square rounded-xl text-sm font-semibold ${COLORS[statuses.get(d) ?? "none"]} ${selected === d ? "ring-4 ring-sky-400" : ""} ${d === today ? "underline decoration-2" : ""}`}
+              aria-label={`${d} ${tampered?.has(d) ? "tampered" : statuses.get(d) ?? "none"}`}
+              className={`aspect-square rounded-xl text-sm font-semibold ${tampered?.has(d) ? "animate-pulse bg-red-700 text-white" : COLORS[statuses.get(d) ?? "none"]} ${selected === d ? "ring-4 ring-sky-400" : ""} ${d === today ? "underline decoration-2" : ""}`}
             >
-              {Number(d.slice(8))}
+              {tampered?.has(d) ? "⚠" : ""}{Number(d.slice(8))}
             </button>
           ) : (
             <div key={`x${i}`} />
@@ -58,6 +59,7 @@ export default function Calendar({ month, statuses, selected, onSelect, onMonthC
         <span><span className="inline-block h-3 w-3 rounded bg-red-500" /> बाकी है</span>
         <span><span className="inline-block h-3 w-3 rounded bg-orange-400" /> अधूरा</span>
         <span><span className="inline-block h-3 w-3 rounded bg-gray-200" /> दर्ज नहीं</span>
+        {!!tampered?.size && <span className="font-bold text-red-700"><span className="inline-block h-3 w-3 rounded bg-red-700" /> ⚠ बदला गया</span>}
       </div>
     </div>
   );

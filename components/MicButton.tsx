@@ -1,20 +1,26 @@
 "use client";
 
-export type MicState = "idle" | "listening" | "busy";
+export type MicState = "idle" | "listening" | "busy" | "speaking";
 
 interface Props {
   state: MicState;
-  level: number; // 0..1 live volume
-  onClick: () => void;
+  level: number; // 0..1 live volume (display only)
+  onPressStart: () => void;
+  onPressEnd: () => void;
+  tapToggle?: boolean; // accessibility setting: tap once to start, again to stop
   size?: "lg" | "md";
   disabled?: boolean;
 }
 
-/** Giant round mic with a live volume ring (Web Audio AnalyserNode level). */
-export default function MicButton({ state, level, onClick, size = "lg", disabled }: Props) {
+/** Hold to talk, like a WhatsApp voice note. Pressing while KaamBahi speaks interrupts it. */
+export default function MicButton({ state, level, onPressStart, onPressEnd, tapToggle, size = "lg", disabled }: Props) {
   const dim = size === "lg" ? "h-44 w-44 text-7xl" : "h-24 w-24 text-4xl";
   const listening = state === "listening";
-  const label = listening ? "रोकें (Stop)" : state === "busy" ? "रुकिए…" : "बोलने के लिए दबाएँ (Tap to speak)";
+  const label = listening
+    ? tapToggle ? "रोकने के लिए दबाएँ (Tap to stop)" : "छोड़िए तो रुकेगा (Release to stop)"
+    : state === "speaking"
+      ? "बीच में बोलने के लिए दबाइए (Press to interrupt)"
+      : tapToggle ? "बोलने के लिए दबाएँ (Tap to speak)" : "दबाकर रखिए और बोलिए (Hold to talk)";
   return (
     <div className="relative flex flex-col items-center gap-3">
       <div className="relative flex items-center justify-center">
@@ -27,15 +33,33 @@ export default function MicButton({ state, level, onClick, size = "lg", disabled
         )}
         <button
           type="button"
-          onClick={onClick}
           disabled={disabled}
           aria-label={label}
           aria-pressed={listening}
-          className={`relative ${dim} rounded-full shadow-xl ring-8 transition-colors focus:outline-none focus-visible:ring-sky-400 disabled:opacity-50 ${
-            listening ? "bg-red-600 ring-red-200" : state === "busy" ? "bg-amber-500 ring-amber-200" : "bg-saffron ring-orange-200 active:scale-95"
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            if (tapToggle && listening) onPressEnd();
+            else onPressStart();
+          }}
+          onPointerUp={() => !tapToggle && onPressEnd()}
+          onPointerCancel={() => !tapToggle && onPressEnd()}
+          onContextMenu={(e) => e.preventDefault()}
+          onKeyDown={(e) => {
+            if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
+              e.preventDefault();
+              e.stopPropagation(); // the page-level Space handler would start a second turn
+              if (listening) onPressEnd();
+              else onPressStart();
+            }
+          }}
+          style={{ touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}
+          className={`relative ${dim} select-none rounded-full shadow-xl ring-8 transition-colors focus:outline-none focus-visible:ring-sky-400 disabled:opacity-50 ${
+            listening ? "bg-red-600 ring-red-200" : state === "busy" ? "bg-amber-500 ring-amber-200" : state === "speaking" ? "bg-sky-600 ring-sky-200" : "bg-saffron ring-orange-200 active:scale-95"
           }`}
         >
-          <span aria-hidden>{listening ? "⏹" : state === "busy" ? "⏳" : "🎤"}</span>
+          <span aria-hidden>{listening ? "🎙" : state === "busy" ? "⏳" : state === "speaking" ? "🔊" : "🎤"}</span>
         </button>
       </div>
       {listening && (

@@ -2,14 +2,42 @@ services:
   kaambahi:
     build: .
     ports:
-      - "3000:3000"
-    # All optional: the app runs in free no-key mode when these are empty.
+      - "${PORT:-3000}:3000"
+    volumes:
+      - kaambahi-data:/data
+    # All optional: the app runs in free no-key demo mode when these are empty.
     # Values come from your shell or a .env file next to this file.
     environment:
       - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
       - ELEVENLABS_VOICE_ID=${ELEVENLABS_VOICE_ID:-}
-      - ELEVENLABS_MODEL=${ELEVENLABS_MODEL:-eleven_flash_v2_5}
+      - ELEVENLABS_MODEL=${ELEVENLABS_MODEL:-}
       - SARVAM_API_KEY=${SARVAM_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}
+      - OPENAI_MODEL=${OPENAI_MODEL:-}
+      - SIGNING_PRIVATE_KEY=${SIGNING_PRIVATE_KEY:-}
+      - SIGNER_PIN=${SIGNER_PIN:-}
+      - DATA_DIR=${DATA_DIR:-/data}
+      - DEMO_MODE=${DEMO_MODE:-1}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
     restart: unless-stopped
+
+  # Optional public HTTPS URL for phones (saathi flow, QR on stage):
+  #   docker compose --profile tunnel up --build
+  # then read the trycloudflare.com URL from: docker compose logs tunnel
+  tunnel:
+    image: cloudflare/cloudflared:2025.11.1
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate --protocol http2 --url http://kaambahi:3000
+    depends_on:
+      kaambahi:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  kaambahi-data:

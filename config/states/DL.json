@@ -1,0 +1,10 @@
+{
+  "state": "Delhi",
+  "skill": "unskilled",
+  "rupees_per_day": 710,
+  "effective_from": "2025-04-01",
+  "source_url": "https://labour.delhi.gov.in/",
+  "verified_on": "",
+  "signers": [],
+  "notes": "Delhi Labour Department order of 15 Apr 2025 (Rs 18,456/month, Rs 710/day, unskilled), as reported by secondary sources; no later DA order found. Not yet checked against the primary notification: set verified_on (YYYY-MM-DD) only after someone reads the order itself. Until then the app shows only 'Yeh rate kam ho sakta hai' and never the amount."
+}

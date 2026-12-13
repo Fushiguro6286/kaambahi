@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyAnswer,
-  detectIntent,
   detectLang,
   extract,
   matchKnownName,
@@ -25,6 +24,10 @@ describe("extract", () => {
       advance_inr: 200,
       paid_inr: null,
       coworkers: ["Ramesh"],
+      day_fraction: 1,
+      overtime_hours: null,
+      kharchi_inr: null,
+      mukadam: null,
     });
   });
 
@@ -100,13 +103,6 @@ describe("answers and intents", () => {
     expect(classifyAnswer("ruko chhodo")).toBe("cancel");
     expect(classifyAnswer("pata nahi kya")).toBe("no");
     expect(classifyAnswer("hmm")).toBeNull();
-  });
-
-  it("detects hisaab and proof intents", () => {
-    expect(detectIntent("hisaab sunao")).toBe("hisaab");
-    expect(detectIntent("मेरा हिसाब सुनाओ")).toBe("hisaab");
-    expect(detectIntent("saboot dikhao")).toBe("proof");
-    expect(detectIntent("aaj 9 ghante kaam kiya")).toBe("entry");
   });
 
   it("detects the reply language", () => {

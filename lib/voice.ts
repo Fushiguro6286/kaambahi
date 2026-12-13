@@ -1,33 +1,30 @@
-// Speech-to-text and text-to-speech with graceful fallbacks.
-// STT: Sarvam (server proxy) if configured, else browser Web Speech API (hi-IN).
-// TTS: Sarvam Bulbul if configured, else window.speechSynthesis.
-import { FIRST_SPEECH_WAIT_MS, MAX_RECORD_MS, SILENCE_STOP_MS } from "./config";
+// Voice I/O in the browser.
+// Capture: hold-to-talk turns. Every turn is recorded (MediaRecorder, <= 25 s) and, on desktop, Web Speech runs
+// in parallel for live partials. No silence auto-stop and no energy-based voice detection: the worker's finger ends the turn.
+// Speech: a queue of short clips. Each clip plays pre-rendered audio if we have it, else the server voice, else the
+// browser voice. After one server failure we stay on the fallback for the session.
 import type { Lang } from "./phrases";
+import { toSpeech } from "./numbers";
 
-export type ListenError = "mic-denied" | "no-mic" | "no-speech-api" | "network";
+export type ListenError = "mic-denied" | "no-mic" | "no-speech-api";
+export type CaptureMode = "both" | "recorder" | "speech-only" | "none";
+export type TtsProvider = "cached" | "server" | "browser";
 
-export interface ListenResult {
+export const MAX_TURN_MS = 25_000;
+
+export interface TurnResult {
   transcript: string;
-  confidence: number; // 0 = unknown
-  peak: number; // loudest RMS seen (0..1)
+  audio: Blob | null; // null = "no audio" (Android without a Sarvam key)
+  sttMs: number;
   error?: ListenError;
+  slowStart?: boolean; // mic permission prompt ate the turn: don't scold the worker
 }
 
-export interface ListenOptions {
-  useSarvam: boolean;
-  silenceMs?: number;
-  firstSpeechMs?: number;
-  onLevel?: (level: number) => void; // 0..1 for the volume meter
-  onInterim?: (text: string) => void;
+export interface Turn {
+  end: () => void;
+  cancel: () => void;
+  result: Promise<TurnResult>;
 }
-
-export interface ListenHandle {
-  stop: () => void;
-  result: Promise<ListenResult>;
-}
-
-export const SPEECH_RMS = 0.02; // above this counts as voice
-export const QUIET_RMS = 0.008; // a whole recording below this = "awaaz saaf nahi"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function recognitionCtor(): any {
@@ -36,98 +33,157 @@ function recognitionCtor(): any {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-export function hasBrowserSTT(): boolean {
-  return !!recognitionCtor();
+export const hasBrowserSTT = () => !!recognitionCtor();
+const isAndroid = () => typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+const canRecord = () => typeof MediaRecorder !== "undefined";
+
+/**
+ * Android Chrome cannot share the mic between getUserMedia and SpeechRecognition. There we record + use Sarvam when a
+ * key is set, else Web Speech only (entry is marked "no audio"). Decided once per device and remembered.
+ */
+export function captureMode(useSarvam: boolean): CaptureMode {
+  const key = `kaambahi.capture.v1.${useSarvam ? "s" : "n"}`;
+  try {
+    const saved = localStorage.getItem(key) as CaptureMode | null;
+    if (saved) return saved;
+  } catch {
+    /* private mode */
+  }
+  const Recognition = recognitionCtor();
+  let mode: CaptureMode;
+  if (isAndroid() && Recognition) mode = useSarvam && canRecord() ? "recorder" : "speech-only";
+  else if (Recognition) mode = canRecord() ? "both" : "speech-only";
+  else mode = useSarvam && canRecord() ? "recorder" : "none";
+  try {
+    localStorage.setItem(key, mode);
+  } catch {
+    /* fine */
+  }
+  return mode;
 }
 
-export function listen(opts: ListenOptions): ListenHandle {
-  let stopRequested = false;
-  let stopNow: () => void = () => {
-    stopRequested = true;
-  };
-  const result = (async (): Promise<ListenResult> => {
-    const empty = { transcript: "", confidence: 0, peak: 0 };
-    const Recognition = recognitionCtor();
-    const canRecord = typeof MediaRecorder !== "undefined";
-    if (!Recognition && !(opts.useSarvam && canRecord)) return { ...empty, error: "no-speech-api" };
-    // Android Chrome cannot share the mic between getUserMedia and SpeechRecognition,
-    // so there the meter is driven by recognition events instead of an AnalyserNode.
-    const useMeter = opts.useSarvam || !Recognition || !/Android/i.test(navigator.userAgent);
-    let stream: MediaStream | null = null;
-    if (useMeter) {
-      if (!navigator.mediaDevices?.getUserMedia) return { ...empty, error: "mic-denied" };
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-      } catch (e) {
-        const name = (e as DOMException)?.name;
-        return { ...empty, error: name === "NotFoundError" ? "no-mic" : "mic-denied" };
-      }
-    }
-    if (stopRequested) {
-      stream?.getTracks().forEach((t) => t.stop());
-      return empty;
-    }
+// ---------- warm mic ----------
+let warm: MediaStream | null = null;
 
-    let ctx: AudioContext | null = null;
-    let analyser: AnalyserNode | null = null;
-    if (stream) {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      ctx = new AudioCtx() as AudioContext;
-      analyser = ctx.createAnalyser();
-      analyser.fftSize = 1024;
-      ctx.createMediaStreamSource(stream).connect(analyser);
+export async function warmMic(): Promise<ListenError | null> {
+  if (warm && warm.getAudioTracks().some((t) => t.readyState === "live")) return null;
+  if (!navigator.mediaDevices?.getUserMedia) return "mic-denied";
+  try {
+    warm = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    return null;
+  } catch (e) {
+    return (e as DOMException)?.name === "NotFoundError" ? "no-mic" : "mic-denied";
+  }
+}
+
+/** Ask for the mic only if the browser already granted it (no prompt on page load). */
+export async function warmMicIfGranted(): Promise<void> {
+  try {
+    const p = await navigator.permissions?.query({ name: "microphone" as PermissionName });
+    if (p?.state === "granted") await warmMic();
+  } catch {
+    /* Safari: no permissions API for mic */
+  }
+}
+
+function recorderMime(): string {
+  for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]) if (MediaRecorder.isTypeSupported?.(m)) return m;
+  return "";
+}
+
+/** Start one hold-to-talk turn. Call end() on release. */
+export function startTurn(opts: {
+  useSarvam: boolean;
+  onInterim?: (text: string) => void;
+  onLevel?: (level: number) => void;
+  maxMs?: number; // auto-listen uses 5 s
+  endOnFinal?: boolean; // auto-listen: stop at the first final phrase
+}): Turn {
+  const mode = captureMode(opts.useSarvam);
+  let endRequested = false;
+  let cancelled = false;
+  let endNow: () => void = () => (endRequested = true);
+
+  const result = (async (): Promise<TurnResult> => {
+    const empty: TurnResult = { transcript: "", audio: null, sttMs: 0 };
+    if (mode === "none") return { ...empty, error: "no-speech-api" };
+    const t0 = performance.now();
+    if (mode !== "speech-only") {
+      const err = await warmMic();
+      if (err) return { ...empty, error: err };
     }
-    const buf = new Float32Array(1024);
-    let pulse = 0; // fake meter level when there is no analyser
+    const slowStart = performance.now() - t0 > 800;
+    if (endRequested || cancelled) return { ...empty, slowStart };
 
-    const silenceMs = opts.silenceMs ?? SILENCE_STOP_MS;
-    const firstSpeechMs = opts.firstSpeechMs ?? FIRST_SPEECH_WAIT_MS;
-    const start = performance.now();
-    let lastActivity = start;
-    let heard = false;
-    let peak = 0;
-    let finalText = "";
-    let interimText = "";
-    let confSum = 0;
-    let confN = 0;
-    let recogError: ListenError | undefined;
-
-    return new Promise<ListenResult>((resolve) => {
-      let done = false;
-      let raf = 0;
+    return new Promise<TurnResult>((resolve) => {
+      const Recognition = mode === "recorder" ? null : recognitionCtor();
       let recog: any = null;
+      let recogDone: Promise<void> = Promise.resolve();
+      let finalText = "";
+      let interimText = "";
       let recorder: MediaRecorder | null = null;
       const chunks: Blob[] = [];
+      let raf = 0;
+      let done = false;
+
+      // level meter for the UI only (never used to decide anything)
+      let analyser: AnalyserNode | null = null;
+      let ctx: AudioContext | null = null;
+      if (warm && mode !== "speech-only") {
+        try {
+          const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+          ctx = new AudioCtx() as AudioContext;
+          analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          ctx.createMediaStreamSource(warm).connect(analyser);
+        } catch {
+          analyser = null;
+        }
+      }
+      const buf = new Float32Array(512);
+      const tick = () => {
+        if (analyser) {
+          analyser.getFloatTimeDomainData(buf);
+          let sum = 0;
+          for (const v of buf) sum += v * v;
+          opts.onLevel?.(Math.min(1, Math.sqrt(sum / buf.length) * 10));
+        }
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
 
       const finish = async () => {
         if (done) return;
         done = true;
+        clearTimeout(cap);
         cancelAnimationFrame(raf);
+        opts.onLevel?.(0);
+        const tEnd = performance.now();
         try {
           recog?.stop();
         } catch {
           /* already stopped */
         }
-        let blob: Blob | null = null;
+        let audio: Blob | null = null;
         if (recorder && recorder.state !== "inactive") {
-          blob = await new Promise<Blob>((res) => {
+          audio = await new Promise<Blob>((res) => {
             recorder!.onstop = () => res(new Blob(chunks, { type: recorder!.mimeType || "audio/webm" }));
             recorder!.stop();
           });
         }
-        stream?.getTracks().forEach((t) => t.stop());
         ctx?.close().catch(() => undefined);
-        opts.onLevel?.(0);
-
+        // Web Speech delivers the last final result just after stop(); wait briefly for it.
+        await Promise.race([recogDone, new Promise((r) => setTimeout(r, 900))]);
         let transcript = `${finalText} ${interimText}`.replace(/\s+/g, " ").trim();
-        if (blob && heard && !recogError?.startsWith("mic")) {
-          const sarvam = await sarvamTranscribe(blob);
-          if (sarvam) transcript = sarvam;
+        if (cancelled) return resolve(empty);
+        if (audio && audio.size > 0 && opts.useSarvam) {
+          const s = await sarvamTranscribe(audio);
+          if (s) transcript = s;
         }
-        resolve({ transcript, confidence: confN ? confSum / confN : 0, peak, error: transcript ? undefined : recogError });
+        resolve({ transcript, audio: audio && audio.size ? audio : null, sttMs: Math.round(performance.now() - tEnd), slowStart });
       };
-      stopNow = () => void finish();
-      if (stopRequested) return void finish();
+      endNow = () => void finish();
+      const cap = setTimeout(() => void finish(), opts.maxMs ?? MAX_TURN_MS);
 
       if (Recognition) {
         recog = new Recognition();
@@ -135,89 +191,51 @@ export function listen(opts: ListenOptions): ListenHandle {
         recog.interimResults = true;
         recog.continuous = true;
         recog.maxAlternatives = 1;
+        recogDone = new Promise<void>((res) => (recog.onend = () => res()));
         recog.onresult = (e: any) => {
           let fin = "";
           let interim = "";
-          confSum = 0;
-          confN = 0;
           for (let i = 0; i < e.results.length; i++) {
             const r = e.results[i];
-            if (r.isFinal) {
-              fin += " " + r[0].transcript;
-              if (r[0].confidence > 0) {
-                confSum += r[0].confidence;
-                confN++;
-              }
-            } else interim += " " + r[0].transcript;
+            if (r.isFinal) fin += " " + r[0].transcript;
+            else interim += " " + r[0].transcript;
           }
           finalText = fin.trim();
           interimText = interim.trim();
-          lastActivity = performance.now();
-          heard = true;
-          pulse = 1;
-          if (!analyser) peak = 1;
           opts.onInterim?.(`${finalText} ${interimText}`.trim());
+          if (opts.endOnFinal && finalText) void finish();
         };
-        recog.onerror = (e: any) => {
-          if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-            recogError = "mic-denied";
-            if (!opts.useSarvam) void finish();
-          } else if (e.error === "network" && !opts.useSarvam) {
-            recogError = "network";
-            void finish();
-          }
-        };
-        recog.onend = () => {
-          if (!opts.useSarvam) void finish(); // Chrome ends recognition on its own after a pause
-        };
+        recog.onerror = () => undefined; // the turn still ends on release; recorded audio is kept
         try {
           recog.start();
         } catch {
-          /* start() throws if called twice; the level loop still finishes */
+          /* start() throws if called twice */
         }
       }
-
-      if (opts.useSarvam && canRecord && stream) {
-        recorder = new MediaRecorder(stream);
+      if (mode !== "speech-only" && warm && canRecord()) {
+        const mimeType = recorderMime();
+        recorder = mimeType ? new MediaRecorder(warm, { mimeType }) : new MediaRecorder(warm);
         recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-        recorder.start();
+        recorder.start(250);
       }
-
-      const tick = () => {
-        let rms = 0;
-        if (analyser) {
-          analyser.getFloatTimeDomainData(buf);
-          let sum = 0;
-          for (const v of buf) sum += v * v;
-          rms = Math.sqrt(sum / buf.length);
-          peak = Math.max(peak, rms);
-          opts.onLevel?.(Math.min(1, rms * 10));
-        } else {
-          pulse *= 0.9;
-          opts.onLevel?.(pulse);
-        }
-        const t = performance.now();
-        if (rms > SPEECH_RMS) {
-          lastActivity = t;
-          heard = true;
-        }
-        if ((heard && t - lastActivity > silenceMs) || (!heard && t - start > firstSpeechMs) || t - start > MAX_RECORD_MS) {
-          void finish();
-          return;
-        }
-        raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
+      if (endRequested) void finish();
     });
   })();
-  return { stop: () => stopNow(), result };
+  return {
+    end: () => endNow(),
+    cancel: () => {
+      cancelled = true;
+      endNow();
+    },
+    result,
+  };
 }
 
 async function sarvamTranscribe(blob: Blob): Promise<string | null> {
   try {
     const form = new FormData();
-    form.append("file", blob, "speech.webm");
-    const r = await fetch("/api/stt", { method: "POST", body: form });
+    form.append("file", blob, blob.type.includes("mp4") ? "speech.mp4" : "speech.webm");
+    const r = await fetch("/api/stt", { method: "POST", body: form, signal: AbortSignal.timeout(5000) });
     if (!r.ok) return null;
     const data = (await r.json()) as { transcript?: string };
     return data.transcript?.trim() || null;
@@ -227,13 +245,36 @@ async function sarvamTranscribe(blob: Blob): Promise<string | null> {
 }
 
 // ---------------- TTS ----------------
-let currentAudio: HTMLAudioElement | null = null;
+export const tts = {
+  serverFailed: false, // after one failure, stay on the fallback for this session
+  forceCached: false, // F key in demo: never touch the network
+  lastProvider: "browser" as TtsProvider,
+  lastTtsMs: 0,
+  serverChars: 0, // for the HUD cost estimate
+};
+
+let manifest: Record<string, string> | null = null;
+let manifestLoad: Promise<void> | null = null;
+
+/** public/audio/manifest.json from scripts/prerender-tts.mjs: "lang|text" -> "/audio/x.mp3". */
+export function loadManifest(): Promise<void> {
+  manifestLoad ??= fetch("/audio/manifest.json")
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((m: Record<string, string>) => void (manifest = m))
+    .catch(() => void (manifest = {}));
+  return manifestLoad;
+}
+
+const audioCache = new Map<string, string>();
+let generation = 0;
+let current: HTMLAudioElement | null = null;
 let endCurrent: (() => void) | null = null;
 
 export function stopSpeaking(): void {
+  generation++;
   try {
-    currentAudio?.pause();
-    currentAudio = null;
+    current?.pause();
+    current = null;
     endCurrent?.();
     endCurrent = null;
     window.speechSynthesis?.cancel();
@@ -248,88 +289,144 @@ function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
   return voices.find((v) => v.lang === lang) ?? voices.find((v) => v.lang.replace("_", "-").startsWith(prefix));
 }
 
-export function hasHindiVoice(): boolean {
-  return typeof window !== "undefined" && "speechSynthesis" in window && !!pickVoice("hi-IN");
-}
+export const hasHindiVoice = () => typeof window !== "undefined" && "speechSynthesis" in window && !!pickVoice("hi-IN");
 
-function browserSpeak(text: string, lang: Lang): Promise<void> {
+const BCP: Record<string, string> = { hi: "hi-IN", en: "en-IN", bn: "bn-IN" };
+
+function browserSpeak(text: string, lang: string): Promise<void> {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return Promise.resolve();
   return new Promise((resolve) => {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === "en" ? "en-IN" : "hi-IN";
+    u.lang = BCP[lang] ?? "hi-IN";
     const v = pickVoice(u.lang);
     if (v) u.voice = v;
     u.rate = 0.95;
-    // Some browsers never fire onend; never let the flow hang.
-    const timer = setTimeout(resolve, 2500 + text.length * 110);
+    const timer = setTimeout(resolve, 2500 + text.length * 110); // some browsers never fire onend
     u.onend = u.onerror = () => {
       clearTimeout(timer);
       resolve();
     };
-    window.speechSynthesis.cancel();
+    endCurrent = () => {
+      clearTimeout(timer);
+      resolve();
+    };
     window.speechSynthesis.speak(u);
   });
 }
 
-// Fixed lines ("दर्ज हो गया।", questions) repeat a lot; don't pay for them twice.
-const audioCache = new Map<string, string>();
-
-/** Server voice (ElevenLabs Hindi, else Sarvam). Returns false so the caller can fall back to the browser voice. */
-async function serverSpeak(text: string, lang: Lang): Promise<boolean> {
+/** A playable source for one clip: pre-rendered, else server voice (<= 5 s), else null (browser voice). */
+async function sourceFor(text: string, lang: string, server: boolean): Promise<{ src: string | null; provider: TtsProvider }> {
+  await loadManifest();
+  const pre = manifest?.[`${lang}|${text}`];
+  if (pre) return { src: pre, provider: "cached" };
+  if (tts.forceCached || !server || tts.serverFailed) return { src: null, provider: "browser" };
+  const key = `${lang}|${text}`;
+  const hit = audioCache.get(key);
+  if (hit) return { src: hit, provider: "server" };
   try {
-    const cacheKey = `${lang}|${text}`;
-    let src = audioCache.get(cacheKey);
-    if (!src) {
-      const r = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, lang }),
-      });
-      if (!r.ok) return false;
-      const { audio, mime } = (await r.json()) as { audio?: string; mime?: string };
-      if (!audio) return false;
-      src = `data:${mime ?? "audio/mpeg"};base64,${audio}`;
-      if (audioCache.size > 60) audioCache.delete(audioCache.keys().next().value!);
-      audioCache.set(cacheKey, src);
-    }
-    const el = new Audio(src);
-    currentAudio = el;
-    return await new Promise<boolean>((resolve) => {
-      endCurrent = () => resolve(true); // pause() never fires onended
-      el.onended = () => resolve(true);
-      el.onerror = () => resolve(false);
-      el.play().catch(() => resolve(false)); // autoplay blocked -> browser voice
+    const t = performance.now();
+    const r = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, lang }),
+      signal: AbortSignal.timeout(5000),
     });
+    if (!r.ok) throw new Error(String(r.status));
+    const { audio, mime } = (await r.json()) as { audio?: string; mime?: string };
+    if (!audio) throw new Error("empty");
+    tts.lastTtsMs = Math.round(performance.now() - t);
+    tts.serverChars += text.length;
+    const src = `data:${mime ?? "audio/mpeg"};base64,${audio}`;
+    if (audioCache.size > 80) audioCache.delete(audioCache.keys().next().value!);
+    audioCache.set(key, src);
+    return { src, provider: "server" };
   } catch {
-    return false;
+    tts.serverFailed = true;
+    return { src: null, provider: "browser" };
   }
 }
 
-/** server: true when ElevenLabs or Sarvam is configured on the server. */
-export async function speak(text: string, opts: { server: boolean; lang?: Lang }): Promise<void> {
-  stopSpeaking();
-  const lang = opts.lang ?? "hi";
-  if (opts.server && (await serverSpeak(text, lang))) return;
-  await browserSpeak(text, lang);
+function playSrc(src: string): Promise<boolean> {
+  const el = new Audio(src);
+  current = el;
+  return new Promise<boolean>((resolve) => {
+    endCurrent = () => resolve(true); // pause() never fires onended
+    el.onended = () => resolve(true);
+    el.onerror = () => resolve(false);
+    el.play().catch(() => resolve(false)); // autoplay blocked -> browser voice
+  });
 }
 
-/** Short two-note "saved" chime via Web Audio. */
-export function playChime(): void {
+export interface SpeakClip {
+  text: string;
+  lang?: Lang | "bn";
+}
+
+/**
+ * Speak clips in order; all sources are fetched in parallel up front so there are no gaps.
+ * Resolves with the index that was playing if stopSpeaking() interrupted it, else null.
+ */
+export async function speakClips(
+  clips: SpeakClip[],
+  opts: {
+    server: boolean;
+    onClip?: (i: number) => void;
+    onFirstAudio?: (provider: TtsProvider) => void;
+    filler?: { text: string; afterMs: number }; // cached "अच्छा…" if the first clip is not ready in time
+  },
+): Promise<number | null> {
+  stopSpeaking();
+  const gen = generation;
+  const spoken = clips.map((c) => ({ text: toSpeech(c.text), lang: c.lang ?? "hi" }));
+  const sources = spoken.map((c) => sourceFor(c.text, c.lang, opts.server));
+  if (opts.filler && spoken.length) {
+    const ready = await Promise.race([sources[0].then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), opts.filler!.afterMs))]);
+    if (!ready && gen === generation) {
+      opts.onFirstAudio?.("cached");
+      const pre = (await sourceFor(opts.filler.text, "hi", false)).src; // manifest or browser only, never the network
+      if (!(pre && (await playSrc(pre)))) await browserSpeak(opts.filler.text, "hi");
+      if (gen !== generation) return 0;
+    }
+  }
+  for (let i = 0; i < spoken.length; i++) {
+    const { src, provider } = await sources[i];
+    if (gen !== generation) return i;
+    opts.onClip?.(i);
+    if (i === 0) opts.onFirstAudio?.(provider); // the page records only the first report per turn
+    tts.lastProvider = provider;
+    const ok = src ? await playSrc(src) : false;
+    if (gen !== generation) return i;
+    if (!ok) {
+      tts.lastProvider = "browser";
+      await browserSpeak(spoken[i].text, spoken[i].lang);
+      if (gen !== generation) return i;
+    }
+  }
+  return null;
+}
+
+export async function speak(text: string, opts: { server: boolean; lang?: Lang | "bn" }): Promise<void> {
+  await speakClips([{ text, lang: opts.lang }], opts);
+}
+
+/** Short earcons via Web Audio: start of capture, release, saved. */
+export function playEarcon(kind: "start" | "end" | "saved"): void {
   try {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     const ctx: AudioContext = new AudioCtx();
-    [880, 1320].forEach((freq, i) => {
+    const notes = kind === "start" ? [988] : kind === "end" ? [659] : [880, 1320];
+    notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.frequency.value = freq;
       osc.type = "sine";
-      const t = ctx.currentTime + i * 0.16;
+      const t = ctx.currentTime + i * 0.14;
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+      gain.gain.exponentialRampToValueAtTime(0.25, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + (kind === "saved" ? 0.28 : 0.09));
       osc.connect(gain).connect(ctx.destination);
       osc.start(t);
-      osc.stop(t + 0.32);
+      osc.stop(t + 0.3);
     });
     setTimeout(() => ctx.close().catch(() => undefined), 800);
   } catch {

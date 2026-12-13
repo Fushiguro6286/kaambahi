@@ -31,6 +31,18 @@ const DEVA_WORDS: Record<string, string> = {
   गलत: "galat", ग़लत: "galat", रुको: "ruko", छोड़ो: "chhodo", छोडो: "chhodo", कैंसल: "cancel",
   हिसाब: "hisaab", सुनाओ: "sunao", सबूत: "saboot", सर्टिफिकेट: "certificate", प्रमाण: "praman",
   मेरा: "mera", मेरी: "meri", नाम: "naam", सेक्टर: "sector",
+  खर्ची: "kharchi", खर्चा: "kharchi", खरची: "kharchi", ओवरटाइम: "overtime", आधा: "aadha", आधे: "aadha", दिन: "din",
+  ठेकेदार: "thekedar", थेकेदार: "thekedar", ठेकेदारी: "thekedar", मुकादम: "mukadam", थ्रू: "through", ज़रिए: "zariye", जरिए: "zariye",
+  तारीख: "tareekh", तारीख़: "tareekh", पिछले: "pichhle", पिछला: "pichhla", पिछली: "pichhla",
+  सोमवार: "somvar", मंगलवार: "mangalvar", बुधवार: "budhvar", गुरुवार: "guruvar", बृहस्पतिवार: "guruvar", शुक्रवार: "shukravar",
+  शनिवार: "shanivar", रविवार: "ravivar", इतवार: "ravivar",
+  जनवरी: "january", फरवरी: "february", फ़रवरी: "february", मार्च: "march", अप्रैल: "april", मई: "may", जून: "june", जुलाई: "july",
+  अगस्त: "august", सितंबर: "september", सितम्बर: "september", अक्टूबर: "october", नवंबर: "november", नवम्बर: "november",
+  दिसंबर: "december", दिसम्बर: "december",
+  बाकी: "baaki", बाक़ी: "baaki", कितना: "kitna", कितने: "kitne", महीने: "mahine", महीना: "mahine", हफ्ते: "hafte", हफ़्ते: "hafte",
+  मिलाओ: "milao", बनाओ: "banao", रिकॉर्ड: "record", रिकार्ड: "record", हटाओ: "hatao", मिटाओ: "mitao", पुष्टि: "pushti",
+  कन्फर्म: "confirm", करवाओ: "karwao", कराओ: "karwao", मदद: "madad", बदलो: "badlo", खाता: "khata",
+  रुपिया: "rupaye", रुपैया: "rupaye", दुई: "2", छव: "6", उनीस: "19",
   सौ: "sau", हज़ार: "hazaar", हजार: "hazaar", लाख: "lakh",
   साढ़े: "saade", साढे: "saade", ढाई: "dhai", डेढ़: "dedh", डेढ: "dedh", सवा: "sava", पौने: "paune",
   एक: "1", दो: "2", तीन: "3", चार: "4", पांच: "5", पाँच: "5", छह: "6", छः: "6", छे: "6", सात: "7",
@@ -43,9 +55,9 @@ const DEVA_WORDS: Record<string, string> = {
 // Roman Hindi number words 1..99 (main spellings + common variants).
 const UNITS: Record<string, number> = {};
 [
-  "ek", "do", "teen|tin", "char|chaar", "paanch|panch|paach", "chhe|chhah|chah|chheh", "saat|sat",
+  "ek|ik", "do|dui|duii", "teen|tin", "char|chaar", "paanch|panch|paach", "chhe|chhah|chah|chheh|chhav|chhau", "saat|sat",
   "aath|ath", "nau", "das", "gyarah|gyara|gyaarah", "barah|baarah", "terah", "chaudah|chauda",
-  "pandrah|pandra|pandhra", "solah|sola", "satrah|satra", "atharah|athara|atharaa", "unnees|unnis",
+  "pandrah|pandra|pandhra", "solah|sola", "satrah|satra", "atharah|athara|atharaa", "unnees|unnis|unees|unis|unnish",
   "bees|bis", "ikkees|ikkis", "baees|bais|baais", "teis|teyis", "chaubees|chaubis", "pachchees|pachis|pachees|pacchis",
   "chhabbees|chhabbis", "sattaees|sattais", "atthaees|atthais", "untees|untis", "tees|tis", "iktees|iktis",
   "battees|battis", "taintees|taintis", "chauntees|chauntis", "paintees|paintis", "chhattees|chattis",
@@ -130,7 +142,9 @@ export function parseNumberAt(norms: string[], i: number): { value: number; end:
     } else j++;
     let mult = 1;
     if (MULTIPLIERS[norms[j]] !== undefined) mult = MULTIPLIERS[norms[j++]];
-    const value = (base + frac) * mult;
+    // "साढ़े 700" (ASR writes the hundreds as digits): the fraction applies to the leading place, 700 + 50.
+    const place = mult === 1 && frac !== 0 && base >= 100 ? 10 ** Math.floor(Math.log10(base)) : 1;
+    const value = place > 1 ? base + frac * place : (base + frac) * mult;
     // compound groups must shrink: "do hazaar paanch sau pachaas" but not "700 200"
     if (any && !(prevMult > mult && value < prevMult)) {
       j = groupStart;
@@ -162,6 +176,66 @@ export function findNumbers(tokens: Token[]): NumberSpan[] {
 export function parseHindiNumber(text: string): number | null {
   const spans = findNumbers(tokenize(text));
   return spans.length ? spans[0].value : null;
+}
+
+// ---------- numbers as Hindi words, for speech (TTS never gets digits or ₹) ----------
+const HI_1_99 = (
+  "एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस " +
+  "इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस " +
+  "इकतालीस बयालीस तैंतालीस चवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन तिरपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ " +
+  "इकसठ बासठ तिरसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उनासी अस्सी " +
+  "इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी नवासी नब्बे इक्यानवे बानवे तिरानवे चौरानवे पचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे"
+).split(" ");
+
+// Every Devanagari number word 1..99 is also understood (Chrome hi-IN often writes "तेईस", "अड़तालीस").
+HI_1_99.forEach((w, i) => (DEVA_WORDS[w] ??= String(i + 1)));
+
+function wholeWords(n: number): string {
+  if (n === 0) return "शून्य";
+  const parts: string[] = [];
+  const lakh = Math.floor(n / 100000);
+  const thousand = Math.floor((n % 100000) / 1000);
+  const hundred = Math.floor((n % 1000) / 100);
+  const rest = n % 100;
+  if (lakh) parts.push(`${wholeWords(lakh)} लाख`);
+  if (thousand) parts.push(`${HI_1_99[thousand - 1]} हज़ार`);
+  if (hundred) parts.push(`${HI_1_99[hundred - 1]} सौ`);
+  if (rest) parts.push(HI_1_99[rest - 1]);
+  return parts.join(" ");
+}
+
+/** 550 -> "साढ़े पाँच सौ", 250 -> "ढाई सौ", 8850 -> "आठ हज़ार आठ सौ पचास", 8.5 -> "साढ़े आठ". */
+export function hindiWords(n: number): string {
+  const whole = Math.floor(n);
+  const frac = Math.round((n - whole) * 100) / 100;
+  if (frac === 0.5) {
+    if (whole === 1) return "डेढ़";
+    if (whole === 2) return "ढाई";
+    return `साढ़े ${wholeWords(whole)}`;
+  }
+  if (frac === 0.25 && whole > 0) return `सवा ${wholeWords(whole)}`;
+  if (frac === 0.75) return `पौने ${wholeWords(whole + 1)}`;
+  if (frac !== 0) return `${wholeWords(whole)} दशमलव ${wholeWords(Math.round(frac * 10))}`;
+  // round hundreds / thousands read the natural way
+  // only when this is the largest unit that fits: 8,850 is "आठ हज़ार आठ सौ पचास", not "साढ़े अट्ठासी सौ"
+  for (const [unit, word, below] of [[100000, "लाख", 1e7], [1000, "हज़ार", 100000], [100, "सौ", 1000]] as const) {
+    if (whole >= unit && whole < below && whole % unit !== 0 && (whole * 2) % unit === 0) {
+      const q = whole / unit;
+      if (q === 1.5) return `डेढ़ ${word}`;
+      if (q === 2.5) return `ढाई ${word}`;
+      return `साढ़े ${wholeWords(Math.floor(q))} ${word}`;
+    }
+  }
+  return wholeWords(whole);
+}
+
+/** Make any line safe for TTS: digits become Hindi words, ₹ is dropped. */
+export function toSpeech(text: string): string {
+  return text
+    .replace(/₹\s*/g, "")
+    .replace(/\d[\d,]*(\.\d+)?/g, (m) => hindiWords(Number(m.replace(/,/g, ""))))
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** Indian digit grouping for speech and display: 3500 -> "3,500". */
