@@ -111,7 +111,7 @@ export default function UnionReviewPage() {
     <main className="mx-auto min-h-screen max-w-2xl bg-orange-50 p-4">
       {queue.some((s) => s.request.demo) && <DemoStamp corner />}
       <div className="mb-3 flex items-center justify-between">
-        <Link href="/" className="rounded-full bg-orange-100 px-4 py-2 text-lg" aria-label="वापस (back)">‹ <span className="text-sm">घर</span></Link>
+        <Link href="/" className="chip-link shrink-0 !px-4 !py-2" aria-label="वापस (back)">‹ <span className="text-sm">घर</span></Link>
         <h1 className="font-serif text-2xl font-extrabold text-ink">यूनियन जाँच · Union review</h1>
       </div>
       <p className="mb-4 rounded-xl bg-white p-3 text-xs text-gray-700">{RECORD_WATERMARK.en}</p>
