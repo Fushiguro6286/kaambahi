@@ -13,6 +13,7 @@ import { playVoice } from "@/lib/audiostore";
 import { BAND_LABEL, bandOf } from "@/lib/bands";
 import { checkIntegrity } from "@/lib/integrity";
 import DemoStamp from "@/components/DemoStamp";
+import { activeProfileId, forProfile, loadProfiles } from "@/lib/profiles";
 
 export default function LedgerPage() {
   const providers = useProviders();
@@ -26,7 +27,7 @@ export default function LedgerPage() {
   useEffect(() => {
     const load = () => {
       const all = loadEntries();
-      setEntries(all);
+      setEntries(forProfile(all, activeProfileId()));
       void checkIntegrity(all).then((bad) => {
         setTampered(bad);
         const first = all.find((e) => bad.has(e.id));
@@ -53,7 +54,10 @@ export default function LedgerPage() {
       {loadWorker()?.demo && <DemoStamp corner />}
       <header className="flex items-center justify-between">
         <Link href="/" className="rounded-full bg-white px-4 py-2 text-lg shadow" aria-label="वापस (back)">‹ 🏠</Link>
-        <h1 className="text-2xl font-bold">📒 खाता (Ledger)</h1>
+        <h1 className="text-center text-2xl font-bold">
+          📒 खाता (Ledger)
+          {activeProfileId() !== "p1" && <span className="block text-sm font-semibold text-gray-600">👤 {loadProfiles().find((p) => p.id === activeProfileId())?.name}</span>}
+        </h1>
         <span className="w-12" />
       </header>
 
@@ -115,11 +119,13 @@ export default function LedgerPage() {
 
 function BandBadge({ entry: e }: { entry: Entry }) {
   const b = BAND_LABEL[bandOf(e.date, e.receipt?.server_time)];
-  const saathi = (e.corroborations ?? []).filter((c) => c.answer === "yes").map((c) => c.by);
+  const yes = (e.corroborations ?? []).filter((c) => c.answer === "yes");
+  const saathi = [...new Set(yes.map((c) => (c.reciprocal ? `${c.by} ↔︎` : c.by)))];
   return (
     <p className="flex flex-wrap gap-1 text-xs font-semibold">
       <span className={`rounded-full px-2 py-0.5 ${b.cls}`}>🧾 {b.hi} · {b.en}</span>
       {saathi.length > 0 && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-900">👥 {saathi.join(", ")} ने पुष्टि की</span>}
+      {yes.length > 0 && yes.every((c) => c.reciprocal) && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700">↔︎ आपसी पुष्टि — कम गिनी जाती है (reciprocal, counts less)</span>}
       {e.demo && <span className="rounded-full bg-red-100 px-2 py-0.5 text-red-800">DEMO</span>}
     </p>
   );

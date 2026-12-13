@@ -5,6 +5,7 @@ import { checkIntegrity } from "./integrity";
 import { newId, type Entry, type Worker } from "./ledger";
 import { recordRequest, recordRows } from "./record";
 import type { RecordPayload } from "./signed";
+import { forProfile, MAIN_PROFILE } from "./profiles";
 
 export interface StoredRecord {
   payload: RecordPayload;
@@ -59,9 +60,9 @@ export function requestSummary(req: Pick<RecordRequest, "days">): DaySummary {
   );
 }
 
-/** A submission of the worker's current record. `pick` chooses which voice notes the signer may play. */
-export function buildSubmission(worker: Worker, entries: Entry[], tampered: Set<string>, now = new Date(), pick: <T>(xs: T[], n: number) => T[] = sample): Submission {
-  const rows = recordRows(entries, tampered, now);
+/** A submission of one profile's record (entries = the whole chain). `pick` chooses which voice notes the signer may play. */
+export function buildSubmission(worker: Worker, entries: Entry[], tampered: Set<string>, now = new Date(), pick: <T>(xs: T[], n: number) => T[] = sample, profileId = MAIN_PROFILE): Submission {
+  const rows = recordRows(forProfile(entries, profileId), tampered, now);
   const id = newId();
   const employers = new Map<string, { name: string; site: string | null; days: number }>();
   for (const r of rows) {
@@ -98,9 +99,9 @@ export function mergeQueue(local: Submission[], server: Submission[]): Submissio
 }
 
 /** Queue the worker's record for a union check. The server copy (if storage is on) carries no employer names or voices. */
-export async function submitForReview(worker: Worker, entries: Entry[]): Promise<Submission> {
+export async function submitForReview(worker: Worker, entries: Entry[], profileId = MAIN_PROFILE): Promise<Submission> {
   const bad = await checkIntegrity(entries);
-  const sub = buildSubmission(worker, entries, new Set(bad.keys()));
+  const sub = buildSubmission(worker, entries, new Set(bad.keys()), new Date(), sample, profileId);
   saveSubmission(sub);
   void fetch("/api/record/submit", {
     method: "POST",

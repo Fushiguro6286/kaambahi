@@ -12,6 +12,7 @@ const beng = localFont({ src: "./fonts/noto-sans-bengali-bengali-wght-normal.wof
 export const metadata: Metadata = {
   title: "कामबही KaamBahi — your voice is your payslip",
   description: "Not a khata — a saboot. A voice-first work-evidence ledger for daily-wage workers.",
+  appleWebApp: { title: "Diary", capable: true }, // neutral name on the home screen
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f97316" };

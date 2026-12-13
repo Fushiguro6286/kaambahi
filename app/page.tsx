@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import QRCode from "qrcode";
 import MicButton from "@/components/MicButton";
 import EntryCard from "@/components/EntryCard";
 import SlotChips from "@/components/SlotChips";
@@ -33,11 +34,11 @@ import { detectIntent, type IntentHit } from "@/lib/intents";
 import {
   addEntry,
   balances,
-  clearAll,
   knownNames,
   live,
   loadEntries,
   loadWorker,
+  patchEntry,
   sha256Bytes,
   siteFor,
   usualRate,
@@ -53,10 +54,13 @@ import { hasBrowserSTT, loadManifest, speakClips, stopSpeaking, playEarcon, tts,
 import { putAudio } from "@/lib/audiostore";
 import { BAND_LABEL } from "@/lib/bands";
 import DemoStamp from "@/components/DemoStamp";
-import { flushPending, requestReceipt } from "@/lib/receipts";
+import { flushPending, receiptInput, requestReceipt } from "@/lib/receipts";
 import { loadDemo } from "@/lib/seed";
 import { bandWords, compareClaim, extractClaim, vaadaNote, type Comparison } from "@/lib/reconcile";
 import { submitForReview } from "@/lib/union";
+import { activeProfileId, addProfile, asWorker, forProfile, householdIn, loadProfiles, people, profileNamed, setActiveProfile } from "@/lib/profiles";
+import { loadTrash, purgeExpired, restore, softDelete } from "@/lib/trash";
+import type { SaathiPayload } from "@/lib/signed";
 
 type Input =
   | { kind: "voice"; r: TurnResult; slot: Slot | null; auto: boolean }
@@ -86,6 +90,11 @@ export default function Home() {
   const [demoConfirm, setDemoConfirm] = useState(false);
   const [tapToggle, setTapToggle] = useState(false);
   const [hud, setHud] = useState(false);
+  const [switcher, setSwitcher] = useState<{ target: string | null; pin: string } | null>(null);
+  const [member, setMember] = useState<{ name: string; pin: string } | null>(null);
+  const [saathi, setSaathi] = useState<{ name: string; entryId: string; token: string; qr: string; status: "waiting" | "yes" | "no" | "expired" } | null>(null);
+  const [restoreCode, setRestoreCode] = useState<string | null>(null); // shown once, right after "सब मिटाओ"
+  const [restoreForm, setRestoreForm] = useState<{ code: string; msg: string | null } | null>(null);
   const [metrics, setMetrics] = useState<HudMetrics>({ releaseToAudioMs: null, sttMs: null, ttsMs: null, provider: "—", audioSeconds: 0, ttsChars: 0 });
 
   // Async voice flows read the latest values through refs.
@@ -115,9 +124,9 @@ export default function Home() {
   });
 
   useEffect(() => {
+    void purgeExpired(); // hard delete only after 30 days
     const w = loadWorker();
-    setWorker(w);
-    workerRef.current = w;
+    openPerson(w);
     refresh();
     setMounted(true);
     try {
@@ -172,6 +181,44 @@ export default function Home() {
     };
   });
 
+  // Saathi answer: poll every 1.5 s while the QR is up (no SSE), stop after 15 min.
+  useEffect(() => {
+    if (!saathi || saathi.status !== "waiting") return;
+    const { token, entryId, name } = saathi;
+    const started = Date.now();
+    let done = false;
+    const finish = (status: "yes" | "no" | "expired") => {
+      done = true;
+      clearInterval(id);
+      setSaathi((s) => (s && s.token === token ? { ...s, status } : s));
+    };
+    const id = setInterval(async () => {
+      if (done) return;
+      if (Date.now() - started > 15 * 60_000) return finish("expired");
+      try {
+        const r = await fetch(`/api/saathi?token=${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(4000) });
+        if (!r.ok || done) return;
+        const st = (await r.json()) as { status: string; answer: { payload: SaathiPayload; key_id: string; sig: string } | null };
+        if (done) return;
+        if (st.status === "expired") return finish("expired");
+        if (!st.answer) return;
+        const a = st.answer;
+        const prev = loadEntries().find((x) => x.id === entryId)?.corroborations ?? [];
+        patchEntry(entryId, { corroborations: [...prev, { by: name, at: a.payload.server_time, answer: a.payload.answer, reciprocal: a.payload.reciprocal, key_id: a.key_id, sig: a.sig, payload: a.payload }] });
+        refresh();
+        finish(a.payload.answer);
+        void say(a.payload.answer === "yes" ? P.saathiYes(name) : P.saathiNo(name));
+      } catch {
+        /* keep polling */
+      }
+    }, 1500);
+    return () => {
+      done = true;
+      clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saathi?.token, saathi?.status]);
+
   // localhost only: feed a transcript as if it were a hold-to-talk turn (manual testing without a mic).
   useEffect(() => {
     if (!["localhost", "127.0.0.1"].includes(location.hostname)) return;
@@ -187,8 +234,15 @@ export default function Home() {
     if (talk.listening && talk.interim) setLiveFields(extract(talk.interim, ctx()));
   }, [talk.interim, talk.listening]);
 
+  /** Show the open household profile as the worker (name, trade, PIN). */
+  function openPerson(w: Worker | null) {
+    const v = w ? asWorker(w, loadProfiles().find((p) => p.id === activeProfileId())) : null;
+    setWorker(v);
+    workerRef.current = v;
+  }
+
   function refresh() {
-    const e = loadEntries();
+    const e = forProfile(loadEntries(), activeProfileId());
     entriesRef.current = e;
     setEntries(e);
   }
@@ -340,8 +394,19 @@ export default function Home() {
         return void (await say(P.discarded));
       case "RECONCILE":
         return reconcileFlow(hit.name);
+      case "CONFIRM_SAATHI":
+        return startSaathi(hit.name);
+      case "SWITCH_PROFILE": {
+        const w = loadWorker();
+        const all = w ? people(w, loadProfiles()) : [];
+        const target = profileNamed(hit.name, all);
+        if (all.length < 2 || (hit.name && !target)) return void (await say(P.noProfile));
+        setSwitcher({ target: target?.id ?? null, pin: "" });
+        if (target) await say(P.switchPin(target.name));
+        return;
+      }
       default:
-        return void (await say(P.notYet)); // CONFIRM_SAATHI, SWITCH_PROFILE arrive in later phases
+        return void (await say(P.notYet));
     }
   }
 
@@ -522,12 +587,51 @@ export default function Home() {
         const { text: t, button } = await askAndHear(P.showUnion);
         setButtons(null);
         if ((button?.v ?? classifyAnswer(t)) === "yes" && workerRef.current) {
-          await submitForReview(workerRef.current, entriesRef.current);
+          await submitForReview(workerRef.current, loadEntries(), activeProfileId());
           router.push("/union/review");
         }
       }
       return;
     }
+  }
+
+  /** "Ramesh se confirm karwao": a QR the saathi scans in person; the answer arrives by polling (effect below). */
+  async function startSaathi(name?: string) {
+    const first = name?.split(" ")[0].toLowerCase();
+    const work = live(entriesRef.current).filter((x) => (x.kind ?? "work") === "work" && x.status !== "unparsed");
+    const e = [...work].reverse().find((x) => !first || x.coworkers.some((c) => c.toLowerCase().startsWith(first)));
+    if (!e) return void (await say(P.saathiNoDay));
+    const who = name ?? e.coworkers[0] ?? "साथी";
+    try {
+      const r = await fetch("/api/saathi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ worker_first: workerRef.current?.name ?? "", work_date: e.date, site: e.site ?? e.employer_name ?? "", worker_pid: receiptInput(e, 0).worker_pid, entry_hash: e.hash }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!r.ok) throw new Error(String(r.status));
+      const { token, url } = (await r.json()) as { token: string; url: string };
+      setSaathi({ name: who, entryId: e.id, token, qr: await QRCode.toDataURL(url, { errorCorrectionLevel: "M", margin: 1, width: 260 }), status: "waiting" });
+      await say(P.saathiScan(who));
+    } catch {
+      await say(P.saathiNeedsServer);
+    }
+  }
+
+  /** Keypad PIN for another household profile (never spoken). */
+  function tryPin(v: string) {
+    if (!switcher?.target) return;
+    const w = loadWorker();
+    const p = w ? people(w, loadProfiles()).find((x) => x.id === switcher.target) : undefined;
+    if (v.length < 4 || !p) return setSwitcher({ ...switcher, pin: v });
+    if (v !== p.pin) return setSwitcher({ ...switcher, pin: "" });
+    setActiveProfile(p.id);
+    openPerson(w);
+    refresh();
+    setSwitcher(null);
+    setHisaab(null);
+    setReconcile(null);
+    void say(P.switched(p.name));
   }
 
   async function discard() {
@@ -542,10 +646,19 @@ export default function Home() {
     if (!e) return void (await say(P.saveFailed));
     if (audio) await putAudio(e.id, audio);
     void requestReceipt(e, entriesRef.current.length).then(refresh);
+    // "Sunita bhi thi": the day also goes into Sunita's own record (her usual rate, no money of his)
+    const w = loadWorker();
+    const fam = w ? householdIn(f.coworkers, people(w, loadProfiles()), activeProfileId()) : [];
+    for (const p of fam) {
+      const cf: Fields = { date: f.date, employer_name: f.employer_name, site: f.site, hours: f.hours, day_fraction: f.day_fraction, agreed_rate_inr: usualRate(forProfile(loadEntries(), p.id)), advance_inr: null, paid_inr: null, coworkers: [workerRef.current?.name.split(" ")[0] ?? ""].filter(Boolean) };
+      const c = await addEntry(cf, transcript, { profile_id: p.id, extractor, demo: workerRef.current?.demo });
+      if (c) void requestReceipt(c, loadEntries().length - 1);
+    }
     refresh();
     setDraft(null);
     playEarcon("saved");
     await say(e.status === "complete" ? P.saved : P.savedIncomplete);
+    if (fam.length) await say(P.credited(fam.map((p) => p.name)));
   }
 
   /** Never lose a worker's words: after two failed tries, keep the audio as an UNPARSED entry. */
@@ -581,21 +694,22 @@ export default function Home() {
     if (hasReal && !demoConfirm) return setDemoConfirm(true);
     setDemoConfirm(false);
     if (await loadDemo()) {
-      const w = loadWorker();
-      setWorker(w);
-      workerRef.current = w;
+      openPerson(loadWorker());
       refresh();
       lang.current = "hi";
       void say(P.demoLoaded);
     }
   }
 
-  function wipe() {
-    if (pin !== worker?.pin) return setPin("");
-    clearAll();
+  /** "सब मिटाओ": hide everything now, show a one-time restore code. Hard delete happens only after 30 days. */
+  async function wipe() {
+    if (pin !== loadWorker()?.pin) return setPin("");
+    setRestoreCode(await softDelete());
     setWorker(null);
     workerRef.current = null;
+    setSaathi(null);
     refresh();
+    void say(P.hidden);
     setSettings("closed");
     setPin("");
     setDraft(null);
@@ -637,6 +751,39 @@ export default function Home() {
 
       {!worker ? (
         <>
+          {restoreCode && (
+            <section role="alert" className="space-y-2 rounded-3xl border-4 border-red-500 bg-white p-4 text-center shadow">
+              <p className="text-lg font-bold">सब छिपा दिया गया · Everything is hidden</p>
+              <p>यह कोड यूनियन साथी को दीजिए। 30 दिन तक इससे सब वापस आ सकता है, फिर हमेशा के लिए मिट जाएगा।</p>
+              <p className="text-xs text-gray-600">Give this code to a union saathi. It restores everything for 30 days; after that the data is deleted for good.</p>
+              <p className="select-all font-mono text-3xl font-black tracking-widest">{restoreCode}</p>
+              <p className="text-xs font-semibold text-red-700">यह कोड दोबारा नहीं दिखेगा · shown only once</p>
+              <button type="button" onClick={() => setRestoreCode(null)} className="w-full rounded-2xl bg-gray-800 py-3 font-bold text-white">✔ लिख लिया (written down)</button>
+            </section>
+          )}
+          {!restoreCode && loadTrash().length > 0 && (
+            restoreForm ? (
+              <form
+                className="space-y-2 rounded-3xl bg-white p-4 shadow"
+                onSubmit={async (ev) => {
+                  ev.preventDefault();
+                  const r = await restore(restoreForm.code);
+                  if (r !== "ok") return setRestoreForm({ ...restoreForm, msg: r === "expired" ? "30 दिन बीत गए — अब वापस नहीं आ सकता (expired)" : "कोड मेल नहीं खाता (wrong code)" });
+                  setRestoreForm(null);
+                  openPerson(loadWorker());
+                  refresh();
+                  void say(P.restored);
+                }}
+              >
+                <label htmlFor="restore" className="font-bold">🔑 वापस लाने का कोड · Restore code</label>
+                <input id="restore" value={restoreForm.code} onChange={(ev) => setRestoreForm({ code: ev.target.value, msg: null })} autoComplete="off" className="w-full rounded-2xl border-2 p-3 text-center font-mono text-2xl uppercase tracking-widest" />
+                {restoreForm.msg && <p role="alert" className="font-semibold text-red-700">{restoreForm.msg}</p>}
+                <button type="submit" className="w-full rounded-2xl bg-emerald-600 py-3 font-bold text-white">वापस लाओ (restore)</button>
+              </form>
+            ) : (
+              <button type="button" onClick={() => setRestoreForm({ code: "", msg: null })} className="mx-auto block text-sm text-sky-800 underline">🔑 कोड से पुराना हिसाब वापस लाओ (restore)</button>
+            )
+          )}
           <Onboarding useSarvam={providers.sarvam} serverTTS={serverVoice(providers)} onDone={(w) => { setWorker(w); workerRef.current = w; }} />
           {demoLink}
         </>
@@ -666,6 +813,30 @@ export default function Home() {
                 दबाकर रखने की जगह एक बार दबाएँ (Tap to start / tap to stop)
               </label>
               {settings === "open" && (
+                member ? (
+                  <div className="space-y-2 rounded-2xl bg-orange-50 p-3">
+                    <input value={member.name} onChange={(ev) => setMember({ ...member, name: ev.target.value })} placeholder="👤 नाम (e.g. Sunita)" aria-label="नाम (name)" className="w-full rounded-2xl border-2 p-3 text-xl" />
+                    <TapKeypad value={member.pin} onChange={(v) => setMember({ ...member, pin: v })} maxLength={4} mask label="🔒 उनका पिन (their PIN, keypad only)" />
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => setMember(null)} className="flex-1 rounded-2xl bg-gray-100 py-3">✖</button>
+                      <button
+                        type="button"
+                        disabled={!member.name.trim() || member.pin.length !== 4}
+                        onClick={() => {
+                          addProfile(member.name, loadWorker()?.trade ?? "", member.pin);
+                          setMember(null);
+                        }}
+                        className="flex-[2] rounded-2xl bg-emerald-600 py-3 font-bold text-white disabled:opacity-40"
+                      >
+                        ✔ जोड़ो (add)
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setMember({ name: "", pin: "" })} className="w-full rounded-2xl bg-orange-100 py-3 font-bold">➕ घर का सदस्य जोड़ें (add household member)</button>
+                )
+              )}
+              {settings === "open" && (
                 <button type="button" onClick={() => setSettings("confirm1")} className="w-full rounded-2xl bg-red-100 py-3 font-bold text-red-800">
                   🗑 सब मिटाओ (Delete all data)
                 </button>
@@ -690,7 +861,52 @@ export default function Home() {
             </section>
           )}
 
-          <p className="text-xl">🙏 नमस्ते, <b>{worker.name}</b></p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xl">🙏 नमस्ते, <b>{worker.name}</b></p>
+            {loadProfiles().length > 0 && (
+              <button type="button" onClick={() => setSwitcher({ target: null, pin: "" })} className="rounded-full bg-orange-100 px-3 py-1 text-sm font-semibold">👥 खाता बदलें</button>
+            )}
+          </div>
+
+          {switcher && (
+            <section className="space-y-3 rounded-3xl bg-white p-4 shadow-lg">
+              <div className="flex items-center justify-between">
+                <p className="font-bold">👥 किसका खाता? (whose record)</p>
+                <button type="button" onClick={() => setSwitcher(null)} aria-label="बंद करें (close)" className="text-xl">✖</button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {people(loadWorker() ?? worker, loadProfiles()).map((p) => (
+                  <button key={p.id} type="button" onClick={() => setSwitcher({ target: p.id, pin: "" })} className={`rounded-2xl px-4 py-2 text-lg font-semibold ${switcher.target === p.id ? "bg-saffron text-white" : "bg-gray-100"}`}>
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+              {switcher.target && (() => {
+                const p = people(loadWorker() ?? worker, loadProfiles()).find((x) => x.id === switcher.target);
+                return <TapKeypad value={switcher.pin} onChange={tryPin} maxLength={4} mask label={`🔒 ${p?.name ?? ""} का पिन${p?.demo ? ` (demo PIN ${p.pin})` : ""}`} />;
+              })()}
+            </section>
+          )}
+
+          {saathi && (
+            <section className="space-y-2 rounded-3xl bg-white p-4 text-center shadow-lg">
+              <div className="flex items-center justify-between">
+                <p className="font-bold">👥 साथी की पुष्टि · {saathi.name}</p>
+                <button type="button" onClick={() => setSaathi(null)} aria-label="बंद करें (close)" className="text-xl">✖</button>
+              </div>
+              {saathi.status === "waiting" && (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={saathi.qr} alt={`QR for ${saathi.name} to confirm`} width={260} height={260} className="mx-auto" />
+                  <p className="text-lg">{P.saathiScan(saathi.name).hi}</p>
+                  <p className="text-xs text-gray-500">जवाब का इंतज़ार… (waiting for the answer)</p>
+                </>
+              )}
+              {saathi.status === "yes" && <p className="text-xl font-bold text-emerald-700">✓ साथी ने पुष्टि की · {saathi.name}</p>}
+              {saathi.status === "no" && <p className="text-xl font-bold text-red-700">✗ {saathi.name} ने ना कहा</p>}
+              {saathi.status === "expired" && <p>QR की मियाद ख़त्म — फिर से बोलिए। (expired)</p>}
+            </section>
+          )}
 
           {voiceOK && (
             <MicButton state={micState} level={talk.level} onPressStart={talk.pressStart} onPressEnd={talk.pressEnd} tapToggle={tapToggle} />

@@ -3,6 +3,7 @@ import { RECORD_WINDOW_DAYS, STORAGE_KEYS } from "./config";
 import { daysAgo, type Fields } from "./extract";
 import { canonical } from "./canonical";
 import type { SaathiPayload } from "./signed";
+import { activeProfileId } from "./profiles";
 
 export interface Worker {
   name: string;
@@ -10,6 +11,7 @@ export interface Worker {
   pin: string;
   created_at: string;
   demo?: boolean;
+  consented_at?: string; // first-run spoken consent (the demo seed skips it)
 }
 
 export type EntryStatus = "complete" | "incomplete" | "unparsed" | "void";
@@ -230,7 +232,8 @@ export async function makeEntry(fields: Fields, transcript: string, prevHash: st
 export async function addEntry(fields: Fields, transcript: string, extra: EntryExtra = {}): Promise<Entry | null> {
   const entries = loadEntries();
   const prev = entries.length ? entries[entries.length - 1].hash : GENESIS_HASH;
-  const entry = await makeEntry(fields, transcript, prev, new Date(), { ...extra, seq: entries.length });
+  // saved to the open household profile unless the caller names one
+  const entry = await makeEntry(fields, transcript, prev, new Date(), { profile_id: activeProfileId(), ...extra, seq: entries.length });
   return saveEntries([...entries, entry]) ? entry : null;
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { dayStatuses, sha256Fallback, sha256Hex, totals, verifyChain } from "../lib/ledger";
 import { buildDemo } from "../lib/seed";
+import { forProfile } from "../lib/profiles";
 import { baakiFor, proofStatus, weeklyHisaab } from "../lib/hisaab";
 import { bandOf, summarizeDays } from "../lib/bands";
 import { compareClaim, extractClaim } from "../lib/reconcile";
@@ -21,17 +22,20 @@ describe("hashing", () => {
 
 describe("demo ledger", async () => {
   const seedNow = new Date(2026, 11, 13, 20, 0);
-  const { entries, plan } = await buildDemo(seedNow, { 47: "a".repeat(64), 93: "b".repeat(64) });
+  const { entries: chain, plan: chainPlan } = await buildDemo(seedNow, { 47: "a".repeat(64), 93: "b".repeat(64) });
+  // one hash chain for the household; Sunil's views use his profile only
+  const entries = forProfile(chain, "p1");
+  const plan = chainPlan.filter((_, i) => chain[i].profile_id === "p1");
   const dates = entries.map((e) => e.date);
 
   it("has 98 logged days, all demo, and an intact hash chain", async () => {
     expect(new Set(dates).size).toBe(98);
-    expect(entries.every((e) => e.demo)).toBe(true);
-    expect(await verifyChain(entries)).toBe(-1);
+    expect(chain.every((e) => e.demo)).toBe(true);
+    expect(await verifyChain(chain)).toBe(-1);
   });
 
   it("detects tampering", async () => {
-    const tampered = entries.map((e, i) => (i === 10 ? { ...e, agreed_rate_inr: 999 } : e));
+    const tampered = chain.map((e, i) => (i === 10 ? { ...e, agreed_rate_inr: 999 } : e));
     expect(await verifyChain(tampered)).toBe(10);
   });
 
@@ -72,6 +76,15 @@ describe("demo ledger", async () => {
 
   it("has 90+ days for the Work Record", () => {
     expect(proofStatus(entries, seedNow)).toEqual({ days: 98, needed: 0, ready: true });
+  });
+
+  it("Sunita has her own 12 days at Rathore ji (₹450, nothing paid), on the same chain", () => {
+    const sunita = forProfile(chain, "p2");
+    expect(sunita).toHaveLength(12);
+    expect(sunita.every((e) => e.employer_name === "Rathore ji" && e.agreed_rate_inr === 450 && e.coworkers[0] === "Sunil")).toBe(true);
+    expect(sunita.every((s) => entries.some((e) => e.date === s.date && e.coworkers.includes("Sunita")))).toBe(true);
+    expect(totals(sunita).owed).toBe(12 * 450);
+    expect(chain).toHaveLength(110);
   });
 
   it("hisaab milao on the seed: 'tere 18 din hue, 6,000 diye' is 5 days and 4,950 apart", () => {

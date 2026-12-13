@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import MicButton from "./MicButton";
 import TapKeypad from "./TapKeypad";
 import { useHoldToTalk } from "./useHoldToTalk";
-import { speak, warmMic } from "@/lib/voice";
+import { speak, speakClips, stopSpeaking, warmMic } from "@/lib/voice";
 import { P } from "@/lib/phrases";
 import { tokenize } from "@/lib/numbers";
 import { saveWorker, type Worker } from "@/lib/ledger";
@@ -20,7 +20,10 @@ const TRADES = [
 ];
 const NAME_FILLER = new Set(["mera", "meri", "naam", "hai", "main", "hoon", "hu", "my", "name", "is", "i", "am"]);
 
-type Step = "start" | "name" | "trade" | "pin";
+type Step = "start" | "consent" | "name" | "trade" | "pin";
+
+/** First-run consent, about 30 s spoken, in plain words. */
+const CONSENT = [P.consent1, P.consent2, P.consent3, P.consent4, P.consent5, P.consent6, P.consent7];
 
 export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam: boolean; serverTTS: boolean; onDone: (w: Worker) => void }) {
   const [step, setStep] = useState<Step>("start");
@@ -28,6 +31,7 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
   const [trade, setTrade] = useState("");
   const [pin, setPin] = useState("");
   const [caption, setCaption] = useState("");
+  const [consentedAt, setConsentedAt] = useState("");
   const onText = useRef<(t: string) => void>(() => undefined);
   const talk = useHoldToTalk({
     useSarvam,
@@ -65,7 +69,7 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
     void speak(P.askPin.hi, { server: serverTTS });
   };
   const finish = () => {
-    const w: Worker = { name: name.trim(), trade: trade.trim(), pin, created_at: new Date().toISOString() };
+    const w: Worker = { name: name.trim(), trade: trade.trim(), pin, created_at: new Date().toISOString(), consented_at: consentedAt };
     saveWorker(w);
     void speak(P.welcome(w.name).hi, { server: serverTTS });
     onDone(w);
@@ -81,14 +85,39 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
         <button
           type="button"
           onClick={() => {
-            setStep("name");
-            void warmMic(); // ask for the mic now, during onboarding, and keep it warm
-            askName();
+            setStep("consent");
+            void speakClips(CONSENT.map((l) => ({ text: l.hi })), { server: serverTTS });
           }}
           className="w-full rounded-3xl bg-saffron py-8 text-3xl font-bold text-white shadow-lg"
         >
           ▶ शुरू करें (Start)
         </button>
+      )}
+
+      {step === "consent" && (
+        <div className="space-y-3">
+          <ul className="space-y-2 rounded-2xl bg-white p-4 text-lg shadow">
+            {CONSENT.slice(1, 6).map((l) => (
+              <li key={l.en}>
+                {l.hi}
+                <span className="block text-xs text-gray-500">{l.en}</span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => {
+              stopSpeaking();
+              setConsentedAt(new Date().toISOString());
+              setStep("name");
+              void warmMic(); // ask for the mic now, during onboarding, and keep it warm
+              askName();
+            }}
+            className={big}
+          >
+            ✅ ठीक है, आगे (I agree)
+          </button>
+        </div>
       )}
 
       {step === "name" && (

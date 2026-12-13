@@ -78,6 +78,25 @@ export const P = {
   nothingToReconcile: { hi: "मिलाने को कोई हिसाब नहीं है।", en: "There is no account to compare." },
   vaadaSaved: (when: Line, amount: number) => ({ hi: `वादा दर्ज: ${when.hi} ${n(amount)}।`, en: `Promise saved: ${when.en}, ${n(amount)}.` }),
   showUnion: { hi: "यूनियन साथी को दिखाएँ?", en: "Show this to a union saathi?" },
+  // P7: consent (first run, about 30 s), household, saathi, soft delete
+  consent1: { hi: "शुरू करने से पहले, आपके डेटा के बारे में।", en: "Before we start, about your data." },
+  consent2: { hi: "आपका हिसाब और आपकी आवाज़ इसी फ़ोन पर रहते हैं।", en: "Your entries and your voice stay on this phone." },
+  consent3: { hi: "समय की मुहर के लिए हर एंट्री का सिर्फ़ एक कोड सर्वर पर जाता है, नाम या पैसे नहीं।", en: "For a time stamp, only a code (hash) of each entry goes to the server, never names or money." },
+  consent4: { hi: "बोलकर लिखने के लिए Chrome आपकी आवाज़ Google को भेजता है।", en: "To type what you say, Chrome sends your voice to Google." },
+  consent5: { hi: "अगर ऐप में चाबियाँ लगी हैं, तो आवाज़ Sarvam को और लिखा हुआ OpenAI या ElevenLabs को जाता है।", en: "If keys are set, audio goes to Sarvam and text to OpenAI or ElevenLabs." },
+  consent6: { hi: "सब मिटाओ दबाने पर सब तुरंत छिप जाता है। तीस दिन तक यूनियन के कोड से वापस आ सकता है, फिर हमेशा के लिए मिट जाता है।", en: "Delete all hides everything at once. For 30 days a union code can bring it back; then it is gone for good." },
+  consent7: { hi: "ठीक है तो हरा बटन दबाइए।", en: "If that is OK, press the green button." },
+  credited: (names: string[]) => ({ hi: `${names.join(", ")} के खाते में भी यह दिन जुड़ गया।`, en: `This day was also added to ${names.join(", ")}'s own record.` }),
+  switchPin: (name: string) => ({ hi: `${name} का पिन बटन से डालिए।`, en: `Type ${name}'s PIN on the keypad.` }),
+  switched: (name: string) => ({ hi: `अब ${name} का खाता खुला है।`, en: `${name}'s record is open now.` }),
+  noProfile: { hi: "इस फ़ोन पर यह खाता नहीं है। सेटिंग में घर का सदस्य जोड़िए।", en: "That record is not on this phone. Add a household member in settings." },
+  saathiScan: (name: string) => ({ hi: `${name} अपने फ़ोन से यह QR स्कैन करें।`, en: `${name}, scan this QR with your phone.` }),
+  saathiYes: (name: string) => ({ hi: `साथी ने पुष्टि की। ${name} ने हाँ कहा।`, en: `Confirmed: ${name} said yes.` }),
+  saathiNo: (name: string) => ({ hi: `${name} ने ना कहा। यह दिन बिना पुष्टि के रहेगा।`, en: `${name} said no. The day stays unconfirmed.` }),
+  saathiNoDay: { hi: "पुष्टि के लिए कोई दिन नहीं मिला।", en: "No day found to confirm." },
+  saathiNeedsServer: { hi: "साथी की पुष्टि के लिए सर्वर चाहिए। अभी नहीं हो सकती।", en: "Co-worker confirmation needs the server. It is not available now." },
+  hidden: { hi: "सब छिपा दिया। कोड यूनियन साथी को दीजिए। तीस दिन तक वापस आ सकता है।", en: "Everything is hidden. Give the code to a union saathi. It can come back for 30 days." },
+  restored: { hi: "आपका पुराना हिसाब वापस आ गया।", en: "Your old record is back." },
 };
 
 export type Slot = "date" | "employer" | "hours" | "rate" | "kharchi" | "advance" | "paid" | "coworkers" | "confirm";

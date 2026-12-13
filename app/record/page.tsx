@@ -13,6 +13,7 @@ import { flushPending } from "@/lib/receipts";
 import { localSummary, maskName, RECORD_WATERMARK, recordRequest, recordRows, recordSpeech } from "@/lib/record";
 import type { RecordPayload } from "@/lib/signed";
 import { speakClips } from "@/lib/voice";
+import { activeProfileId, asWorker, forProfile, loadProfiles } from "@/lib/profiles";
 import { fetchDecision, loadApproved, loadQueue, saveApproved, saveSubmission, submitForReview, type StoredRecord, type Submission } from "@/lib/union";
 
 const fmt = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "—");
@@ -31,18 +32,20 @@ export default function RecordPage() {
     void (async () => {
       await flushPending();
       const all = loadEntries();
-      const w = loadWorker();
+      const pid = activeProfileId();
+      const w0 = loadWorker();
+      const w = w0 ? asWorker(w0, loadProfiles().find((p) => p.id === pid)) : null;
       setWorker(w);
-      setEntries(all);
+      setEntries(forProfile(all, pid));
       const bad = await checkIntegrity(all);
       setTampered(bad);
       if (!w) return;
-      const rows = recordRows(all, new Set(bad.keys()));
+      const rows = recordRows(forProfile(all, pid), new Set(bad.keys()));
       const head = all.length ? all[all.length - 1].hash : "";
-      const approved = loadApproved().find((r) => r.payload.chain_head === head);
+      const approved = loadApproved().find((r) => r.payload.chain_head === head && r.payload.worker_masked === maskName(w.name));
       if (approved) return setSigned(approved);
       // sent for a union check from this phone: pick up a decision made on another device
-      const pending = loadQueue().find((s) => s.status === "pending" && s.request.chain_head === head);
+      const pending = loadQueue().find((s) => s.status === "pending" && s.request.chain_head === head && s.request.worker_masked === maskName(w.name));
       if (pending) {
         setSent(pending);
         const decided = await fetchDecision(pending.id);
@@ -113,7 +116,7 @@ export default function RecordPage() {
             <button
               type="button"
               disabled={!!sent}
-              onClick={() => void submitForReview(worker, entries).then(setSent)}
+              onClick={() => void submitForReview(worker, loadEntries(), activeProfileId()).then(setSent)}
               className="rounded-2xl bg-orange-500 px-4 py-3 text-lg font-bold text-white shadow disabled:opacity-60"
             >
               🪪 {sent ? "यूनियन को भेजा" : "यूनियन को भेजें"}

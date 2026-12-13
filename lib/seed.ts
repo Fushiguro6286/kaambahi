@@ -8,6 +8,7 @@ import { daysAgo, type Fields } from "./extract";
 import { GENESIS_HASH, makeEntry, saveEntries, saveWorker, sha256Bytes, type Corroboration, type Entry, type Receipt, type Worker } from "./ledger";
 import { receiptInput, requestReceipt } from "./receipts";
 import { putAudio } from "./audiostore";
+import { saveProfiles, setActiveProfile, type Profile } from "./profiles";
 
 /** The sentence spoken on stage (also pre-rendered). */
 export const DEMO_SENTENCE = "Aaj Rathore ji ki site pe saade aath ghante, saade paanch sau tay, dhai sau advance, Ramesh bhi tha.";
@@ -18,6 +19,9 @@ export const SEED_VOICE_DAYS = [47, 93]; // 1-based day numbers
 const BACKFILLED = new Set([11, 26, 41, 61]); // 1-based day numbers (Sharma ji period, never day 47)
 const INCOMPLETE = new Set([16, 34]); // hours not said: orange on the calendar
 const SAATHI_DAYS = 18;
+// Sunita (household profile p2, demo PIN 5678): 12 of the Rathore ji days, at her own ₹450, nothing paid yet.
+const SUNITA_DAYS = new Set([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]); // indexes into Rathore ji's 23 days
+export const SUNITA: Profile = { id: "p2", name: "Sunita", trade: "बेलदार (Beldar)", pin: "5678", created_at: "2026-11-01T00:00:00.000Z", demo: true };
 
 /** Per entry: when the server signed it, and whether Ramesh confirmed it. */
 export interface SeedPlan {
@@ -64,6 +68,7 @@ export function demoFields(now = new Date()): Fields[] {
   const rathore: Fields[] = [];
   for (let ago = 26; ago >= 1; ago--) if (![20, 13, 6].includes(ago)) rathore.push(day(ago, RATHORE, []));
   rathore.forEach((f, i) => (f.coworkers = [2, 7, 11, 15, 21].includes(i) ? ["Pappu"] : i % 4 === 1 ? ["Ramesh", "Pappu"] : ["Ramesh"]));
+  rathore.forEach((f, i) => SUNITA_DAYS.has(i) && f.coworkers.push("Sunita"));
   for (const i of [1, 6, 12, 17]) rathore[i].kharchi_inr = 500; // 2,000
   for (const i of [3, 14]) rathore[i].advance_inr = 500; // 1,000
   rathore[9].paid_inr = 800;
@@ -103,11 +108,19 @@ export async function buildDemo(now = new Date(), audio: Record<number, string> 
     const f = fields[i];
     const n = i + 1;
     const createdAt = new Date(at(f.date, 0, `14:${String(Math.floor(rand() * 20)).padStart(2, "0")}`)); // ~19:30 IST
-    const e = await makeEntry(f, transcriptFor(f), prev, createdAt, { demo: true, seq: i, audio_sha256: audio[n] ?? null });
+    const e = await makeEntry(f, transcriptFor(f), prev, createdAt, { demo: true, seq: entries.length, profile_id: "p1", audio_sha256: audio[n] ?? null });
     entries.push(e);
     prev = e.hash;
     const saathi = f.employer_name === RATHORE.employer_name && f.coworkers.includes("Ramesh") && saathiLeft-- > 0;
     plan.push({ server_time: BACKFILLED.has(n) ? at(f.date, 6, "05:00") : at(f.date, 0, "14:45"), saathi });
+    if (f.coworkers.includes("Sunita")) {
+      // her own entry, right after his on the same chain
+      const sf: Fields = { ...f, agreed_rate_inr: 450, hours: 8, advance_inr: null, kharchi_inr: null, paid_inr: null, coworkers: ["Sunil"] };
+      const se = await makeEntry(sf, transcriptFor(sf), prev, new Date(createdAt.getTime() + 60_000), { demo: true, seq: entries.length, profile_id: SUNITA.id });
+      entries.push(se);
+      prev = se.hash;
+      plan.push({ server_time: at(f.date, 0, "14:50"), saathi: false });
+    }
   }
   const worker: Worker = { name: "Sunil Kumar", trade: "बेलदार (Beldar)", pin: "1234", created_at: new Date().toISOString(), demo: true };
   return { worker, entries, plan };
@@ -152,6 +165,8 @@ export async function loadDemo(): Promise<boolean> {
   // saved once, already signed, so a receipt retry elsewhere can never stamp seed days with today's time
   const signed = await signDemo(entries, plan);
   if (!saveWorker(worker) || !saveEntries(signed ?? entries)) return false;
+  saveProfiles([SUNITA]);
+  setActiveProfile("p1");
   for (const [n, a] of audio) await putAudio(entries[n - 1].id, a.blob);
   // not localhost: plain backdated demo receipts (no saathi), one per day
   if (!signed) await Promise.all(entries.map((e, i) => requestReceipt(e, i, { server_time: plan[i].server_time })));
