@@ -50,6 +50,8 @@ import { formatINR, parseHindiNumber } from "@/lib/numbers";
 import { hisaabLine, P, readBackClips, SLOT_FIELD, type Clip, type Lang, type Line, type Slot } from "@/lib/phrases";
 import { hasBrowserSTT, loadManifest, speakClips, stopSpeaking, playEarcon, tts, warmMicIfGranted, type TurnResult } from "@/lib/voice";
 import { putAudio } from "@/lib/audiostore";
+import DemoStamp from "@/components/DemoStamp";
+import { flushPending, requestReceipt } from "@/lib/receipts";
 import { loadDemo } from "@/lib/seed";
 
 type Input =
@@ -120,6 +122,16 @@ export default function Home() {
     }
     void loadManifest();
     void warmMicIfGranted();
+    // receipts that could not be fetched earlier (offline, server down)
+    const retry = () => void flushPending().then((n) => n >= 0 && refresh());
+    retry();
+    window.addEventListener("online", retry);
+    const changed = () => refresh();
+    window.addEventListener("kaambahi:changed", changed);
+    return () => {
+      window.removeEventListener("online", retry);
+      window.removeEventListener("kaambahi:changed", changed);
+    };
   }, []);
 
   useEffect(() => {
@@ -469,6 +481,7 @@ export default function Home() {
     const e = await addEntry(f, transcript, { audio_sha256, extractor, demo: workerRef.current?.demo });
     if (!e) return void (await say(P.saveFailed));
     if (audio) await putAudio(e.id, audio);
+    void requestReceipt(e, entriesRef.current.length).then(refresh);
     refresh();
     setDraft(null);
     playEarcon("saved");
@@ -482,6 +495,7 @@ export default function Home() {
     const audio_sha256 = audio ? await sha256Bytes(new Uint8Array(await audio.arrayBuffer())) : null;
     const e = await addEntry(blank, transcript || "(आवाज़ — unparsed voice note)", { status: "unparsed", audio_sha256, extractor: "rules", demo: workerRef.current?.demo });
     if (e && audio) await putAudio(e.id, audio);
+    if (e) void requestReceipt(e, entriesRef.current.length).then(refresh);
     refresh();
     await say(e ? P.savedUnparsed : P.saveFailed);
   }
@@ -542,6 +556,7 @@ export default function Home() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 p-4 pb-10">
+      {worker?.demo && <DemoStamp corner />}
       <header className="flex items-start justify-between gap-2">
         <div>
           <h1 className="text-3xl font-bold text-saffron">कामबही <span className="text-lg text-ink">KaamBahi</span></h1>

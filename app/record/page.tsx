@@ -1,107 +1,231 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import QRCode from "qrcode";
+import DemoStamp from "@/components/DemoStamp";
+import { serverVoice, useProviders } from "@/components/ProviderBadge";
 import { RECORD_DAYS_REQUIRED } from "@/lib/config";
-import { recordEntries, loadEntries, loadWorker, verifyChain, type Entry, type Worker } from "@/lib/ledger";
+import { BAND_LABEL, BANDS } from "@/lib/bands";
+import { checkIntegrity } from "@/lib/integrity";
+import { loadEntries, loadWorker, newId, type Entry, type Worker } from "@/lib/ledger";
+import { flushPending } from "@/lib/receipts";
+import { localSummary, maskName, RECORD_WATERMARK, recordRequest, recordRows, recordSpeech } from "@/lib/record";
+import type { RecordPayload } from "@/lib/signed";
+import { speakClips } from "@/lib/voice";
+import { loadApproved, type StoredRecord } from "@/lib/union";
 
-const fmt = (iso: string) => iso.split("-").reverse().join("/");
+const fmt = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "—");
 
 export default function RecordPage() {
+  const providers = useProviders();
   const [worker, setWorker] = useState<Worker | null>(null);
-  const [rows, setRows] = useState<Entry[] | null>(null);
-  const [chainOK, setChainOK] = useState<boolean | null>(null);
+  const [entries, setEntries] = useState<Entry[] | null>(null);
+  const [tampered, setTampered] = useState<Map<string, string | null>>(new Map());
+  const [signed, setSigned] = useState<StoredRecord | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
+  const [signError, setSignError] = useState<string | null>(null);
 
   useEffect(() => {
-    const all = loadEntries();
-    setWorker(loadWorker());
-    setRows(recordEntries(all));
-    verifyChain(all).then((broken) => setChainOK(broken === -1));
+    void (async () => {
+      await flushPending();
+      const all = loadEntries();
+      const w = loadWorker();
+      setWorker(w);
+      setEntries(all);
+      const bad = await checkIntegrity(all);
+      setTampered(bad);
+      if (!w) return;
+      const rows = recordRows(all, new Set(bad.keys()));
+      const head = all.length ? all[all.length - 1].hash : "";
+      const approved = loadApproved().find((r) => r.payload.chain_head === head);
+      if (approved) return setSigned(approved);
+      try {
+        const res = await fetch("/api/record/sign", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(recordRequest(w, all, rows, newId())),
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!res.ok) throw new Error(res.status === 503 ? "signing-off" : String(res.status));
+        setSigned((await res.json()) as StoredRecord);
+      } catch (e) {
+        setSignError((e as Error).message === "signing-off" ? "सर्वर पर साइन करने की चाबी नहीं है (signing is off)" : "अभी ऑफ़लाइन — QR बाद में बनेगा (offline)");
+      }
+    })();
   }, []);
 
-  if (!rows) return <main className="min-h-screen" />;
+  useEffect(() => {
+    if (signed) void QRCode.toDataURL(signed.url, { errorCorrectionLevel: "L", margin: 1, width: 260 }).then(setQr);
+  }, [signed]);
 
-  const days = new Set(rows.map((e) => e.date)).size;
-  const totalHours = rows.reduce((s, e) => s + (e.hours ?? 0), 0);
-  const employers = [...new Set(rows.map((e) => e.employer_name).filter(Boolean))].join(", ");
-  const generated = new Date().toLocaleString("en-IN");
+  const rows = useMemo(() => recordRows(entries ?? [], new Set(tampered.keys())), [entries, tampered]);
+  const summary = useMemo(() => localSummary(rows), [rows]);
+  const employers = useMemo(() => {
+    const m = new Map<string, { site: string | null; first: string; last: string; days: number }>();
+    for (const r of rows) {
+      const k = r.entry.employer_name ?? "—";
+      const v = m.get(k) ?? { site: r.entry.site, first: r.entry.date, last: r.entry.date, days: 0 };
+      v.last = r.entry.date;
+      v.days++;
+      v.site ??= r.entry.site;
+      m.set(k, v);
+    }
+    return [...m.entries()];
+  }, [rows]);
+
+  if (!entries) return <main className="min-h-screen" />;
+  const p: RecordPayload | null = signed?.payload ?? null;
+  const counts = p?.days_by_band ?? summary.days_by_band;
+  const qualifying = p?.qualifying ?? summary.qualifying;
+  const demo = !!worker?.demo || !!p?.demo;
+
+  function speakRecord() {
+    void speakClips(recordSpeech(summary, employers.map(([e]) => e)).map((l) => ({ text: l.hi })), { server: serverVoice(providers) });
+  }
 
   return (
-    <main className="mx-auto max-w-3xl bg-white p-4 text-[13px] text-black print:max-w-none print:p-0">
-      <div className="mb-4 flex items-center justify-between print:hidden">
-        <Link href="/" className="rounded-full bg-orange-100 px-4 py-2 text-lg" aria-label="वापस (back)">‹ 🏠</Link>
-        <button type="button" onClick={() => window.print()} className="rounded-2xl bg-emerald-600 px-5 py-3 text-lg font-bold text-white shadow">
-          🖨 Print / Save as PDF
-        </button>
+    <main className="relative mx-auto max-w-3xl bg-white p-4 text-[13px] text-black print:max-w-none print:p-0">
+      {demo && <DemoStamp />}
+      {/* the honest wording, on every printed page */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 z-30 hidden items-center justify-center print:flex">
+        <p className="w-[140%] -rotate-[35deg] text-center text-xl font-bold text-gray-400/40">{RECORD_WATERMARK.en}</p>
       </div>
 
-      {days < RECORD_DAYS_REQUIRED && (
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <Link href="/" className="rounded-full bg-orange-100 px-4 py-2 text-lg" aria-label="वापस (back)">‹ 🏠</Link>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={speakRecord} className="rounded-2xl bg-sky-600 px-4 py-3 text-lg font-bold text-white shadow">🔊 रिकॉर्ड सुनाओ</button>
+          <button type="button" onClick={() => window.print()} className="rounded-2xl bg-emerald-600 px-4 py-3 text-lg font-bold text-white shadow">🖨 Print / PDF</button>
+        </div>
+      </div>
+
+      {tampered.size > 0 && (
+        <p className="mb-3 rounded-xl bg-red-100 p-3 font-bold text-red-800" role="alert">
+          ⚠️ {tampered.size} एंट्री बदली गई हैं — वे इस रिकॉर्ड में नहीं गिनी गईं। ({tampered.size} altered entries are left out.)
+        </p>
+      )}
+      {qualifying < RECORD_DAYS_REQUIRED && (
         <p className="mb-3 rounded-xl bg-orange-100 p-3 font-semibold text-orange-900 print:hidden">
-          ⚠️ अभी {days} दिन दर्ज हैं, {RECORD_DAYS_REQUIRED} चाहिए। ({days} of {RECORD_DAYS_REQUIRED} days logged)
+          ⚠️ अभी {qualifying} दिन गिने गए, {RECORD_DAYS_REQUIRED} चाहिए। ({qualifying} of {RECORD_DAYS_REQUIRED} days count.)
         </p>
       )}
 
       <article className="rounded-xl border-4 border-double border-orange-500 p-5 print:rounded-none">
         <header className="mb-4 border-b-2 border-orange-300 pb-3 text-center">
-          <p className="text-sm tracking-wide text-gray-600">कामबही · KaamBahi Voice Work Ledger</p>
+          <p className="text-sm tracking-wide text-gray-600">कामबही · KaamBahi</p>
           <h1 className="text-2xl font-bold">काम का रिकॉर्ड · Work Record</h1>
-          <p className="text-xs text-gray-600">
-            Worker-recorded evidence for a registered union or employer to check and sign. Not a government certificate.
-          </p>
+          <p className="mx-auto mt-1 max-w-xl text-xs font-semibold text-gray-700">{RECORD_WATERMARK.en}</p>
+          <p className="mx-auto max-w-xl text-xs text-gray-600">{RECORD_WATERMARK.hi}</p>
         </header>
 
-        <dl className="mb-4 grid grid-cols-2 gap-x-6 gap-y-1">
-          <dt className="text-gray-600">कामगार का नाम / Worker name</dt>
-          <dd className="font-bold">{worker?.name ?? "—"}</dd>
-          <dt className="text-gray-600">काम / Trade</dt>
-          <dd className="font-bold">{worker?.trade ?? "—"}</dd>
-          <dt className="text-gray-600">कुल दिन (12 महीने) / Total days (last 12 months)</dt>
-          <dd className="font-bold">{days}</dd>
-          <dt className="text-gray-600">कुल घंटे / Total hours</dt>
-          <dd className="font-bold">{totalHours}</dd>
-          <dt className="text-gray-600">अवधि / Period</dt>
-          <dd className="font-bold">{rows.length ? `${fmt(rows[0].date)} – ${fmt(rows[rows.length - 1].date)}` : "—"}</dd>
-          <dt className="text-gray-600">मालिक / Employers</dt>
-          <dd className="font-bold">{employers || "—"}</dd>
-          <dt className="text-gray-600">जारी / Generated</dt>
-          <dd className="font-bold">{generated}</dd>
-          <dt className="text-gray-600">हैश चेन / Hash chain</dt>
-          <dd className={`font-bold ${chainOK === false ? "text-red-700" : ""}`}>
-            {chainOK === null ? "…" : chainOK ? "✔ सत्यापित / verified, untampered" : "✖ टूटी / broken — entries were altered"}
-          </dd>
-        </dl>
+        <div className="mb-4 flex flex-col gap-4 sm:flex-row">
+          <dl className="grid flex-1 grid-cols-2 gap-x-4 gap-y-1">
+            <dt className="text-gray-600">कामगार / Worker</dt>
+            <dd className="font-bold">{p?.worker_masked ?? (worker ? maskName(worker.name) : "—")}</dd>
+            <dt className="text-gray-600">काम / Trade</dt>
+            <dd className="font-bold">{worker?.trade ?? "—"}</dd>
+            <dt className="text-gray-600">राज्य / State</dt>
+            <dd className="font-bold">{p?.state ?? "—"}</dd>
+            <dt className="text-gray-600">अवधि / Period</dt>
+            <dd className="font-bold">{rows.length ? `${fmt(rows[0].entry.date)} – ${fmt(rows[rows.length - 1].entry.date)}` : "—"}</dd>
+            <dt className="text-gray-600">गिने गए दिन / Days that count</dt>
+            <dd className="text-lg font-bold">{qualifying}</dd>
+            {BANDS.map((b) => (
+              <div key={b} className="contents">
+                <dt className="text-gray-600">{BAND_LABEL[b].hi} / {BAND_LABEL[b].en}</dt>
+                <dd className="font-bold">{counts[b]}</dd>
+              </div>
+            ))}
+            <dt className="text-gray-600">साथी की पुष्टि / Co-worker confirmed</dt>
+            <dd className="font-bold">{p?.saathi_confirmed ?? summary.saathi_confirmed}</dd>
+            <dt className="text-gray-600">सर्वर रसीदें / Server receipts</dt>
+            <dd className="font-bold">{p?.receipts_count ?? "—"}</dd>
+            <dt className="text-gray-600">जारी / Issued</dt>
+            <dd className="font-bold">{p ? new Date(p.issued_at).toLocaleString("en-IN") : "—"}</dd>
+          </dl>
+          <div className="flex w-[260px] flex-col items-center text-center text-[11px]">
+            {qr ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={qr} alt="QR: scan to verify this Work Record" width={260} height={260} />
+                <p className="font-semibold">स्कैन करके जाँचें · Scan to verify</p>
+                <a href={signed?.url} target="_blank" rel="noreferrer" className="text-sky-800 underline print:hidden" data-verify-link>
+                  जाँच लिंक खोलें (open verify link)
+                </a>
+                {p?.dev_pub && <p className="text-red-700">⚠️ development key — test only</p>}
+              </>
+            ) : (
+              <p className="rounded bg-gray-100 p-3 text-gray-700">{signError ?? "QR बन रहा है… (signing)"}</p>
+            )}
+          </div>
+        </div>
 
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="bg-orange-50">
-              {["#", "तारीख / Date", "साइट / Site", "मालिक / Employer", "घंटे / Hours", "Hash"].map((h) => (
-                <th key={h} className="border border-gray-300 px-2 py-1 font-semibold">{h}</th>
+              {["#", "तारीख / Date", "साइट / Site", "मालिक / Employer", "दिन / Day", "सबूत / Band", "साथी / Saathi", "Hash"].map((h) => (
+                <th key={h} className="border border-gray-300 px-1.5 py-1 font-semibold">{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map((e, i) => (
-              <tr key={e.id} className="break-inside-avoid">
-                <td className="border border-gray-300 px-2">{i + 1}</td>
-                <td className="border border-gray-300 px-2 whitespace-nowrap">{fmt(e.date)}</td>
-                <td className="border border-gray-300 px-2">{e.site ?? "—"}</td>
-                <td className="border border-gray-300 px-2">{e.employer_name ?? "—"}</td>
-                <td className="border border-gray-300 px-2">{e.hours ?? "—"}</td>
-                <td className="border border-gray-300 px-2 font-mono text-[11px]">{e.hash.slice(0, 10)}</td>
+            {rows.map((r, i) => (
+              <tr key={r.entry.id} className="break-inside-avoid">
+                <td className="border border-gray-300 px-1.5">{i + 1}</td>
+                <td className="whitespace-nowrap border border-gray-300 px-1.5">{fmt(r.entry.date)}</td>
+                <td className="border border-gray-300 px-1.5">{r.entry.site ?? "—"}</td>
+                <td className="border border-gray-300 px-1.5">{r.entry.employer_name ?? "—"}</td>
+                <td className="border border-gray-300 px-1.5">{r.entry.day_fraction === 0.5 ? "½" : "1"}</td>
+                <td className="border border-gray-300 px-1.5">{BAND_LABEL[r.band].hi}</td>
+                <td className="border border-gray-300 px-1.5">{r.saathi.length ? `✓ ${r.saathi.join(", ")}` : r.reciprocal ? "↔︎" : "—"}</td>
+                <td className="border border-gray-300 px-1.5 font-mono text-[10px]">{r.entry.hash.slice(0, 10)}</td>
               </tr>
             ))}
           </tbody>
         </table>
 
-        <p className="mt-4 rounded bg-gray-50 p-2 text-xs text-gray-700">
-          स्व-दर्ज आवाज़ बही; हर एंट्री समय-अंकित और हैश-शृंखला से जुड़ी है। · Self-recorded voice ledger; entries timestamped and
-          hash-chained (SHA-256, each entry includes the previous entry&apos;s hash, so any later edit is detectable).
-        </p>
+        {summary.backfilled_dates.length > 0 && (
+          <p className="mt-3 rounded bg-gray-100 p-2 text-xs">
+            <b>बाद में लिखे — गिने नहीं गए · Written later — not counted:</b> {summary.backfilled_dates.map(fmt).join(", ")}
+          </p>
+        )}
 
-        <div className="mt-10 grid grid-cols-2 gap-10 text-center text-xs">
-          <div className="border-t border-gray-400 pt-1">कामगार के हस्ताक्षर / अंगूठा · Worker signature / thumb</div>
-          <div className="border-t border-gray-400 pt-1">सत्यापनकर्ता (मालिक / यूनियन) · Verifier (employer / union)</div>
-        </div>
+        <section className="mt-4 break-inside-avoid rounded border border-gray-300 p-3">
+          <h2 className="mb-1 font-bold">बोर्ड फ़ॉर्म के लिए जानकारी · Board form ke liye details</h2>
+          <p className="mb-2 text-xs text-gray-600">यह फ़ॉर्म नहीं है — फ़ॉर्म भरते समय यह जानकारी काम आएगी। (Not a form: facts to copy into the board&apos;s own form.)</p>
+          <ul className="list-disc space-y-0.5 pl-5">
+            <li>काम / Trade: {worker?.trade ?? "—"} · राज्य / State: {p?.state ?? "—"}</li>
+            <li>पिछले 12 महीने में गिने गए दिन / Days counted in the last 12 months: {qualifying}</li>
+            {employers.map(([name, v]) => (
+              <li key={name}>
+                {name}{v.site ? ` · ${v.site}` : ""} — {v.days} दिन, {fmt(v.first)} से {fmt(v.last)} तक
+              </li>
+            ))}
+            <li>कानून / Law: Code on Social Security, 2020 — welfare-board registration (in force since 21 Nov 2025).</li>
+          </ul>
+        </section>
+
+        <section className="mt-6 break-inside-avoid">
+          {p?.signer ? (
+            <div className={`rounded border-2 p-3 ${p.signer.decision === "approved" ? "border-green-600 bg-green-50" : "border-red-600 bg-red-50"}`}>
+              <p className="text-base font-bold">{p.signer.decision === "approved" ? "यूनियन ने जाँच की ✓ · Checked by union" : "यूनियन ने लौटाया ✗ · Returned by union"}</p>
+              <p>{p.signer.name} · {p.signer.org} · Reg. {p.signer.reg_no || "—"} · {new Date(p.signer.signed_at).toLocaleDateString("en-IN")}</p>
+              {p.signer.reason && <p className="mt-1 whitespace-pre-wrap text-xs">“{p.signer.reason}”</p>}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-10 pt-8 text-center text-xs">
+              <div className="border-t border-gray-400 pt-1">कामगार के हस्ताक्षर / अंगूठा · Worker signature / thumb</div>
+              <div className="border-t border-gray-400 pt-1">जाँचकर्ता (पंजीकृत यूनियन / मालिक) · Checked by (registered union / employer)</div>
+            </div>
+          )}
+        </section>
+
+        <p className="mt-4 rounded bg-gray-50 p-2 text-[11px] text-gray-700">
+          हर एंट्री कामगार की अपनी आवाज़ में, उसी दिन दर्ज; सर्वर ने समय की रसीद दी; साथी ने पुष्टि की। · Each entry is the worker&apos;s own voice,
+          recorded the same day, hash-chained (SHA-256), timestamped by a server receipt, and confirmed by co-workers where shown. Wages and
+          employer names stay on the worker&apos;s phone; the QR carries only counts.
+        </p>
       </article>
     </main>
   );

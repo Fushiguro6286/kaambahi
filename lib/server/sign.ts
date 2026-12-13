@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { b64urlEncode, canonical } from "../canonical";
 import { env } from "../env";
 import { dataDir, storageAvailable } from "./store";
+import { PUBKEYS } from "../pubkeys";
 
 export type SigningMode = "prod" | "dev" | "none";
 export interface PublicJwk {
@@ -63,6 +64,13 @@ function load(): Loaded {
 }
 
 export const signingMode = (): SigningMode => load().mode;
+export const currentKeyId = (): string => load().key_id;
+export const currentPublicKey = (): PublicJwk | null => load().pub;
+
+/** Keys this server stands behind: its current key and every committed key in lib/pubkeys.ts. */
+export function trustsKey(key_id: string): boolean {
+  return !!key_id && (key_id === load().key_id || PUBKEYS.some((k) => k.key_id === key_id));
+}
 
 /** Public key of a dev key (embedded in QR payloads so /v can check them, with a dev-key warning). */
 export const devPublicKey = (): PublicJwk | null => (load().mode === "dev" ? load().pub : null);

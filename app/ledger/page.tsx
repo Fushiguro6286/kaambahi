@@ -5,11 +5,14 @@ import { useEffect, useMemo, useState } from "react";
 import Calendar from "@/components/Calendar";
 import EntryCard from "@/components/EntryCard";
 import { serverVoice, useProviders } from "@/components/ProviderBadge";
-import { dayStatuses, live, loadEntries, totals, type Entry } from "@/lib/ledger";
+import { dayStatuses, live, loadEntries, loadWorker, totals, type Entry } from "@/lib/ledger";
 import { formatINR } from "@/lib/numbers";
 import { readBack } from "@/lib/phrases";
 import { speak } from "@/lib/voice";
 import { playVoice } from "@/lib/audiostore";
+import { BAND_LABEL, bandOf } from "@/lib/bands";
+import { checkIntegrity } from "@/lib/integrity";
+import DemoStamp from "@/components/DemoStamp";
 
 export default function LedgerPage() {
   const providers = useProviders();
@@ -17,7 +20,27 @@ export default function LedgerPage() {
   const [month, setMonth] = useState(() => new Date());
   const [selected, setSelected] = useState<string | null>(null);
 
-  useEffect(() => setEntries(loadEntries()), []);
+  const [tampered, setTampered] = useState<Map<string, string | null>>(new Map());
+
+  // every load: re-check hashes and receipts; T (localhost demo) fires kaambahi:changed
+  useEffect(() => {
+    const load = () => {
+      const all = loadEntries();
+      setEntries(all);
+      void checkIntegrity(all).then((bad) => {
+        setTampered(bad);
+        const first = all.find((e) => bad.has(e.id));
+        if (first) {
+          setSelected(first.date);
+          setMonth(new Date(Number(first.date.slice(0, 4)), Number(first.date.slice(5, 7)) - 1, 1));
+        }
+      });
+    };
+    load();
+    window.addEventListener("kaambahi:changed", load);
+    return () => window.removeEventListener("kaambahi:changed", load);
+  }, []);
+  const tamperedDates = useMemo(() => new Set((entries ?? []).filter((e) => tampered.has(e.id)).map((e) => e.date)), [entries, tampered]);
 
   const statuses = useMemo(() => dayStatuses(entries ?? []), [entries]);
   const t = useMemo(() => totals(entries ?? []), [entries]);
@@ -27,6 +50,7 @@ export default function LedgerPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 p-4 pb-10">
+      {loadWorker()?.demo && <DemoStamp corner />}
       <header className="flex items-center justify-between">
         <Link href="/" className="rounded-full bg-white px-4 py-2 text-lg shadow" aria-label="वापस (back)">‹ 🏠</Link>
         <h1 className="text-2xl font-bold">📒 खाता (Ledger)</h1>
@@ -50,6 +74,7 @@ export default function LedgerPage() {
       <Calendar
         month={month}
         statuses={statuses}
+        tampered={tamperedDates}
         selected={selected}
         onSelect={setSelected}
         onMonthChange={(d) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + d, 1))}
@@ -64,6 +89,8 @@ export default function LedgerPage() {
               entry={e}
               onPlay={() => void speak(readBack(e, "hi"), { server: serverVoice(providers) })}
               onPlayVoice={e.audio_sha256 ? () => void playVoice(e.id, `/audio/seed/${e.id}.webm`) : undefined}
+              tamper={tampered.has(e.id) ? tampered.get(e.id) ?? "" : undefined}
+              badge={<BandBadge entry={e} />}
             />
           ))
         ) : (
@@ -76,5 +103,17 @@ export default function LedgerPage() {
         </p>
       )}
     </main>
+  );
+}
+
+function BandBadge({ entry: e }: { entry: Entry }) {
+  const b = BAND_LABEL[bandOf(e.date, e.receipt?.server_time)];
+  const saathi = (e.corroborations ?? []).filter((c) => c.answer === "yes").map((c) => c.by);
+  return (
+    <p className="flex flex-wrap gap-1 text-xs font-semibold">
+      <span className={`rounded-full px-2 py-0.5 ${b.cls}`}>🧾 {b.hi} · {b.en}</span>
+      {saathi.length > 0 && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-900">👥 {saathi.join(", ")} ने पुष्टि की</span>}
+      {e.demo && <span className="rounded-full bg-red-100 px-2 py-0.5 text-red-800">DEMO</span>}
+    </p>
   );
 }

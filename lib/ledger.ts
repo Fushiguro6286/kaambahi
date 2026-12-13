@@ -2,6 +2,7 @@
 import { RECORD_WINDOW_DAYS, STORAGE_KEYS } from "./config";
 import { daysAgo, type Fields } from "./extract";
 import { canonical } from "./canonical";
+import type { SaathiPayload } from "./signed";
 
 export interface Worker {
   name: string;
@@ -21,6 +22,7 @@ export interface Receipt {
   key_id: string;
   sig: string;
   dev_pub?: { x: string; y: string }; // dev key only: /v shows a warning
+  demo?: boolean; // backdated demo receipt (signed as demo; never counts as real)
 }
 
 export interface Corroboration {
@@ -30,6 +32,7 @@ export interface Corroboration {
   reciprocal?: boolean; // A confirms B and B confirms A: counts for less
   key_id?: string;
   sig?: string;
+  payload?: SaathiPayload; // the server-signed answer
 }
 
 export interface Entry extends Fields {

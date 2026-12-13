@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import DemoKeys from "@/components/DemoKeys";
 
 // Committed woff2 files (SIL OFL, see app/fonts/OFL.txt): builds work offline and in Docker.
 // Three faces, chained in tailwind's font stack so each script falls through to its own face.
@@ -18,7 +19,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="hi" className={`${latin.variable} ${deva.variable} ${beng.variable}`}>
-      <body className="min-h-screen font-sans antialiased">{children}</body>
+      <body className="min-h-screen font-sans antialiased">
+        <DemoKeys />
+        {children}
+      </body>
     </html>
   );
 }
