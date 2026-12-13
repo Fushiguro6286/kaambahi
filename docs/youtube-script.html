@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KaamBahi — YouTube demo script</title>
+<style>
+  :root { --you: #1d4ed8; --say: #b91c1c; --app: #047857; --screen: #6b7280; }
+  body { margin: 0; background: #fffaf3; color: #1f2937; font: 19px/1.6 "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 22px 80px; }
+  h1 { font-size: 30px; margin: 0 0 4px; color: #c2410c; }
+  .sub { color: #4b5563; margin: 0 0 18px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 22px; font-size: 15px; }
+  .legend span { padding: 4px 10px; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  section { background: #fff; border-radius: 16px; padding: 16px 20px; margin: 0 0 16px; box-shadow: 0 1px 4px rgba(0,0,0,.07); }
+  h2 { font-size: 21px; margin: 0 0 8px; display: flex; justify-content: space-between; gap: 10px; }
+  h2 .t { color: #c2410c; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .screen { color: var(--screen); font-size: 16px; margin: 6px 0; }
+  .screen::before { content: "🎬 "; }
+  .you { border-left: 5px solid var(--you); padding: 4px 0 4px 12px; margin: 8px 0; }
+  .you::before { content: "🗣️ YOU"; display: block; font-size: 13px; font-weight: 700; color: var(--you); letter-spacing: .05em; }
+  .say { background: #fef2f2; border-radius: 10px; padding: 8px 12px; margin: 8px 0; font-weight: 700; font-size: 22px; color: var(--say); }
+  .say::before { content: "🎤 SAY TO APP"; display: block; font-size: 13px; letter-spacing: .05em; }
+  .app { background: #ecfdf5; border-radius: 10px; padding: 8px 12px; margin: 8px 0; color: var(--app); }
+  .app::before { content: "🔊 APP SAYS"; display: block; font-size: 13px; font-weight: 700; letter-spacing: .05em; }
+  ol, ul { margin: 6px 0; padding-left: 22px; }
+  kbd { background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 5px; padding: 0 5px; font-size: 15px; }
+  .note { background: #fff7ed; border: 1px dashed #fdba74; }
+  @media print { body { background: #fff; } section { box-shadow: none; border: 1px solid #e5e7eb; break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>कामबही KaamBahi — YouTube demo script</h1>
+  <p class="sub">About 2:55 (limit 3:00) · Record at <b>http://localhost:3000/?demo=1</b> in Chrome after <code>docker compose up --build</code></p>
+  <div class="legend">
+    <span>🎬 On screen / click</span>
+    <span style="color:var(--you)">🗣 You say to viewers</span>
+    <span style="color:var(--say)">🎤 You say to the app</span>
+    <span style="color:var(--app)">🔊 App says back</span>
+  </div>
+  <section class="note">
+    <h2>Setup (don't record this)</h2>
+    <ol>
+      <li>Run <code>docker compose up --build</code>. Docker turns on signing, receipts and the saathi flow. Open <b>/?demo=1</b>.</li>
+      <li>Press <kbd>R</kbd> to reset the seed (works on localhost with demo data only). Zoom the tab to about 125% with <kbd>Ctrl</kbd> <kbd>+</kbd>.</li>
+      <li>Open a second tab on <b>/union/review</b>. Have the saathi page <b>/s#token</b> ready on a phone or a second window.</li>
+      <li>Demo PINs: Sunil <b>1234</b>, Sunita <b>5678</b>, union signer <b>4321</b>.</li>
+      <li>Turn speaker volume up so the app's voice is recorded. Use a quiet room. Start recording with <kbd>Win</kbd> + <kbd>Alt</kbd> + <kbd>R</kbd>.</li>
+    </ol>
+  </section>
+  <section>
+    <h2>1 · Hook and problem <span class="t">0:00 – 0:15</span></h2>
+    <p class="screen">Home screen: "कामबही KaamBahi".</p>
+    <div class="you">"Crores of daily-wage workers are paid in cash on verbal promises. To register with the welfare board they need proof of 90 days of work, and most have none. <b>KaamBahi</b> lets them build that proof by speaking one sentence a day."</div>
+  </section>
+  <section>
+    <h2>2 · Demo worker, no keys <span class="t">0:15 – 0:25</span></h2>
+    <p class="screen">The demo is loaded. Point at the DEMO stamp and the small provider badges.</p>
+    <div class="you">"This is Sunil, a beldar in Delhi. 98 days are logged and 94 of them count. No API keys: this runs on free browser voice."</div>
+  </section>
+  <section>
+    <h2>3 · Speak a day <span class="t">0:25 – 0:55</span></h2>
+    <p class="screen">Hold the mic button, then speak. Let the live transcript show.</p>
+    <div class="say">"Aaj Rathore ji ki site pe saade aath ghante, saade paanch sau tay, dhai sau advance, Ramesh bhi tha."</div>
+    <div class="app">It asks only for any missing slot, then reads the entry back in short clips. Don't talk over it.</div>
+  </section>
+  <section>
+    <h2>4 · Correct by voice <span class="t">0:55 – 1:10</span></h2>
+    <p class="screen">While the read-back plays, speak. Barge-in cuts the clip.</p>
+    <div class="say">"700 nahi 750" … then "haan"</div>
+    <div class="you">"It repeats with the new rate. Once I confirm, the entry is signed and timestamped by the server."</div>
+  </section>
+  <section>
+    <h2>5 · Ledger <span class="t">1:10 – 1:25</span></h2>
+    <p class="screen">Open the Ledger calendar, then tap today's card. Point at the evidence band, ▶ voice and saathi confirmations.</p>
+    <div class="you">"Green is settled, red is owed, orange is incomplete. Each day keeps its evidence band and my own voice."</div>
+  </section>
+  <section>
+    <h2>6 · Hisaab milao <span class="t">1:25 – 1:45</span></h2>
+    <p class="screen">Say "hisaab milao". Then speak as the contractor. Show the side-by-side table.</p>
+    <div class="say">"Tere 18 din hue, 6,000 diye."</div>
+    <div class="you">"It states the difference in two lines. A promise is saved as a signed vaada note. The contractor's audio is never stored."</div>
+  </section>
+  <section>
+    <h2>7 · Work Record <span class="t">1:45 – 2:05</span></h2>
+    <p class="screen">Say "saboot banao". Scroll the Work Record: bands, totals, signer block, QR.</p>
+    <div class="you">"This is a bilingual, printable Work Record. It is not a government certificate. It is evidence for a union or employer to check and sign."</div>
+  </section>
+  <section>
+    <h2>8 · Verify <span class="t">2:05 – 2:20</span></h2>
+    <p class="screen">Open the QR link (<b>/v#…</b>). Show the green VALID result.</p>
+    <div class="you">"The check runs in the browser against committed public keys. It shows the masked name, period and days by band. No wages, employers or audio."</div>
+  </section>
+  <section>
+    <h2>9 · Union review <span class="t">2:20 – 2:35</span></h2>
+    <p class="screen">Switch to <b>/union/review</b>, enter PIN <b>4321</b>, approve the record.</p>
+    <div class="you">"The union signer approves, the record is re-signed, and the worker sees 'यूनियन ने जाँच की ✓'."</div>
+  </section>
+  <section>
+    <h2>10 · Tamper check <span class="t">2:35 – 2:45</span></h2>
+    <p class="screen">Press <kbd>T</kbd>, then open the Ledger. Point at the red "बदला गया: old → new".</p>
+    <div class="you">"Edit a signed row and the ledger catches it."</div>
+  </section>
+  <section>
+    <h2>11 · Saathi, then close <span class="t">2:45 – 3:00</span></h2>
+    <p class="screen">Optional: show the Bengali saathi page <b>/s#token</b>. End on the GitHub repo.</p>
+    <div class="you">"A co-worker confirms in person, in Bengali, with one tap. KaamBahi is open source and runs with <code>docker compose up</code>, no keys needed. Thank you!"</div>
+    <p class="screen">Stop recording.</p>
+  </section>
+  <section class="note">
+    <h2>If something goes wrong</h2>
+    <ul>
+      <li><b>The app mishears you:</b> speak again. A retry still shows it working live. Without a mic, use the tap keypad.</li>
+      <li><b>Running over 3:00:</b> drop the saathi part first, then the tamper check.</li>
+      <li><b>Network voice is flaky:</b> press <kbd>F</kbd> to force cached or browser voice.</li>
+      <li><b>The read-back isn't on the recording:</b> turn speaker volume up. Game Bar records system audio and your mic.</li>
+    </ul>
+  </section>
+  <section class="note">
+    <h2>Upload</h2>
+    <ul>
+      <li><b>Title:</b> KaamBahi: voice-first work ledger for India's daily-wage workers | Build for Bharat</li>
+      <li><b>Visibility:</b> Unlisted (or Public). Not Private. Under 3:00.</li>
+      <li><b>Description:</b> KaamBahi (कामबही), your voice is your payslip. Workers speak a 10-second Hindi note each evening. KaamBahi reads it back, signs and timestamps the entry, settles accounts with the contractor, and builds a QR-verifiable Work Record for a union to sign. Code: https://github.com/Fushiguro6286/kaambahi</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
