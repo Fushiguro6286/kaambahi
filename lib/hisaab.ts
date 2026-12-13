@@ -2,6 +2,7 @@
 import { RECORD_DAYS_REQUIRED, HISAAB_WINDOW_DAYS } from "./config";
 import { isBelowMinimum } from "./wage";
 import { matchKnownName } from "./extract";
+import { localSummary, recordRows } from "./record";
 import { balances, earnedOf, entriesInWindow, loggedDays, workEntries, type Entry } from "./ledger";
 
 export interface Hisaab {
@@ -45,7 +46,11 @@ export function daysThisMonth(entries: Entry[], now = new Date()): number {
     .reduce((s, e) => s + (e.day_fraction ?? 1), 0);
 }
 
+/** Days that count toward the 90, the same way the Work Record counts them (same day or saathi-confirmed).
+ *  When nothing has a receipt yet (signing off), every logged day is shown, since none can be counted either way. */
 export function proofStatus(entries: Entry[], now = new Date()) {
-  const days = loggedDays(entries, now);
+  const rows = recordRows(entries, new Set(), now);
+  const signed = rows.some((r) => r.entry.receipt);
+  const days = signed ? localSummary(rows).qualifying : loggedDays(entries, now);
   return { days, needed: Math.max(0, RECORD_DAYS_REQUIRED - days), ready: days >= RECORD_DAYS_REQUIRED };
 }

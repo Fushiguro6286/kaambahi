@@ -30,7 +30,7 @@ const DEVA_WORDS: Record<string, string> = {
   काम: "kaam", किया: "kiya", हुआ: "hua", हुए: "hue", है: "hai", मैंने: "maine", मैं: "main", ने: "ne",
   हां: "haan", हाँ: "haan", हा: "haan", नहीं: "nahi", नही: "nahi", ना: "na", सही: "sahi", ठीक: "theek",
   गलत: "galat", ग़लत: "galat", रुको: "ruko", छोड़ो: "chhodo", छोडो: "chhodo", कैंसल: "cancel",
-  हिसाब: "hisaab", सुनाओ: "sunao", सबूत: "saboot", सर्टिफिकेट: "certificate", प्रमाण: "praman",
+  हिसाब: "hisaab", सुनाओ: "sunao", सबूत: "saboot", शिकायत: "shikayat", सर्टिफिकेट: "certificate", प्रमाण: "praman",
   मेरा: "mera", मेरी: "meri", नाम: "naam", सेक्टर: "sector",
   खर्ची: "kharchi", खर्चा: "kharchi", खरची: "kharchi", ओवरटाइम: "overtime", आधा: "aadha", आधे: "aadha", दिन: "din",
   ठेकेदार: "thekedar", थेकेदार: "thekedar", ठेकेदारी: "thekedar", मुकादम: "mukadam", थ्रू: "through", ज़रिए: "zariye", जरिए: "zariye",

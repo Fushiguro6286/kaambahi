@@ -71,6 +71,7 @@ main > :nth-child(6) { animation-delay: 0.2s; }
 .tile-ink { background: linear-gradient(155deg, #2d3a7a, #1b2447); }
 .tile-leaf { background: linear-gradient(155deg, #3b7d58, #1f4a37); }
 .tile-turmeric { background: linear-gradient(155deg, #d9a31c, #a8700b); }
+.tile-brick { background: linear-gradient(155deg, #c8452e, #8f2716); }
 
 .chip-link {
   display: inline-flex; align-items: center; gap: 0.5rem; border-radius: 999px; padding: 0.7rem 1.1rem; font-weight: 700;

@@ -75,7 +75,20 @@ describe("demo ledger", async () => {
   });
 
   it("has 90+ days for the Work Record", () => {
-    expect(proofStatus(entries, seedNow)).toEqual({ days: 98, needed: 0, ready: true });
+    expect(proofStatus(entries, seedNow)).toEqual({ days: 98, needed: 0, ready: true }); // unsigned seed: every logged day
+  });
+
+  it("once signed, counts only days the Work Record counts (backfilled days do not)", () => {
+    let late = 0;
+    const signed = entries.map((e) => {
+      const work = (e.kind ?? "work") === "work" && e.status !== "unparsed";
+      const days = work && late < 10 ? (late++, 10) : 0; // signed 10 days after the work date = backfilled
+      const t = new Date(Date.parse(`${e.date}T10:00:00+05:30`) + days * 86_400_000).toISOString();
+      return { ...e, receipt: { server_time: t, key_id: "k", sig: "s" } } as typeof e;
+    });
+    const p = proofStatus(signed, seedNow);
+    expect(p.days).toBe(88);
+    expect(p.ready).toBe(false);
   });
 
   it("Sunita has her own 12 days at Rathore ji (₹450, nothing paid), on the same chain", () => {

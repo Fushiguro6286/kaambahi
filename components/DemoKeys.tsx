@@ -18,6 +18,7 @@ export default function DemoKeys() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Escape") return setBeat(null);
       if (!loadWorker()?.demo) return;
+      if (document.querySelector("[data-keypad]")) return; // a PIN is being entered: digits must never open a demo video
       const k = e.key.toLowerCase();
       if (k === "t") tamperDay47();
       else if (k === "r") void loadDemo().then(() => location.reload());

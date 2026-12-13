@@ -9,7 +9,7 @@ export const PIN_LENGTH = 4;
 const MAX_TRIES = 5;
 const LOCK_MS = 30_000;
 
-export const PROTECTED_PATHS = ["/", "/ledger", "/record"];
+export const PROTECTED_PATHS = ["/", "/ledger", "/record", "/shikayat"];
 
 export function getSession(): string | null {
   try {
