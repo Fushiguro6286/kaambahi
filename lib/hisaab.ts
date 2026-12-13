@@ -1,29 +1,48 @@
-// Weekly "hisaab" (earned / received / owed) and 90-day proof status.
+// Weekly "hisaab", total baaki, days this month and the Work Record day count.
 import { RECORD_DAYS_REQUIRED, HISAAB_WINDOW_DAYS } from "./config";
 import { isBelowMinimum } from "./wage";
-import { entriesInWindow, loggedDays, type Entry } from "./ledger";
+import { matchKnownName } from "./extract";
+import { balances, earnedOf, entriesInWindow, loggedDays, workEntries, type Entry } from "./ledger";
 
 export interface Hisaab {
-  days: number;
+  days: number; // this week (half days count half)
   earned: number;
+  kharchi: number;
   received: number;
-  owed: number;
+  owed: number; // kul baaki: every employer, all time
   lowRateEmployers: string[]; // employers paying below the configured state minimum this week
 }
 
 export function weeklyHisaab(entries: Entry[], now = new Date()): Hisaab {
   const week = entriesInWindow(entries, HISAAB_WINDOW_DAYS, now);
-  const earned = week.reduce((s, e) => s + (e.agreed_rate_inr ?? 0), 0);
-  const received = week.reduce((s, e) => s + (e.advance_inr ?? 0) + (e.paid_inr ?? 0), 0);
   const low = new Set<string>();
   for (const e of week) if (isBelowMinimum(e.agreed_rate_inr)) low.add(e.employer_name ?? "Ek maalik");
   return {
-    days: new Set(week.map((e) => e.date)).size,
-    earned,
-    received,
-    owed: Math.max(0, earned - received),
+    days: week.reduce((s, e) => s + (e.day_fraction ?? 1), 0),
+    earned: week.reduce((s, e) => s + earnedOf(e), 0),
+    kharchi: week.reduce((s, e) => s + (e.kharchi_inr ?? 0), 0),
+    received: week.reduce((s, e) => s + (e.kharchi_inr ?? 0) + (e.advance_inr ?? 0) + (e.paid_inr ?? 0), 0),
+    owed: totalBaaki(entries),
     lowRateEmployers: [...low],
   };
+}
+
+/** Sum of what each employer still owes (an overpaid employer does not cancel another's debt). */
+export const totalBaaki = (entries: Entry[]) => balances(entries).reduce((s, b) => s + Math.max(0, b.baaki), 0);
+
+/** Balance for one employer, matched like names in entries ("Rathod" finds "Rathore ji"). */
+export function baakiFor(entries: Entry[], name: string): { employer: string; baaki: number } | null {
+  const all = balances(entries);
+  const hit = matchKnownName(name, all.map((b) => b.employer));
+  const b = all.find((x) => x.employer === hit);
+  return b ? { employer: b.employer, baaki: b.baaki } : null;
+}
+
+export function daysThisMonth(entries: Entry[], now = new Date()): number {
+  const prefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  return workEntries(entries)
+    .filter((e) => e.date.startsWith(prefix))
+    .reduce((s, e) => s + (e.day_fraction ?? 1), 0);
 }
 
 export function proofStatus(entries: Entry[], now = new Date()) {

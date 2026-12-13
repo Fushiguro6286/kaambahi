@@ -5,10 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import Calendar from "@/components/Calendar";
 import EntryCard from "@/components/EntryCard";
 import { serverVoice, useProviders } from "@/components/ProviderBadge";
-import { dayStatuses, loadEntries, totals, type Entry } from "@/lib/ledger";
+import { dayStatuses, live, loadEntries, totals, type Entry } from "@/lib/ledger";
 import { formatINR } from "@/lib/numbers";
 import { readBack } from "@/lib/phrases";
 import { speak } from "@/lib/voice";
+import { playVoice } from "@/lib/audiostore";
 
 export default function LedgerPage() {
   const providers = useProviders();
@@ -20,7 +21,7 @@ export default function LedgerPage() {
 
   const statuses = useMemo(() => dayStatuses(entries ?? []), [entries]);
   const t = useMemo(() => totals(entries ?? []), [entries]);
-  const dayEntries = (entries ?? []).filter((e) => e.date === selected);
+  const dayEntries = live(entries ?? []).filter((e) => e.date === selected);
 
   if (!entries) return <main className="mx-auto min-h-screen max-w-md p-4" />;
 
@@ -57,7 +58,13 @@ export default function LedgerPage() {
       {selected &&
         (dayEntries.length ? (
           dayEntries.map((e) => (
-            <EntryCard key={e.id} fields={e} entry={e} onPlay={() => void speak(readBack(e, "hi"), { server: serverVoice(providers) })} />
+            <EntryCard
+              key={e.id}
+              fields={e}
+              entry={e}
+              onPlay={() => void speak(readBack(e, "hi"), { server: serverVoice(providers) })}
+              onPlayVoice={e.audio_sha256 ? () => void playVoice(e.id, `/audio/seed/${e.id}.webm`) : undefined}
+            />
           ))
         ) : (
           <p className="rounded-2xl bg-white p-4 text-center text-gray-500 shadow">⚪ {selected} — कुछ दर्ज नहीं</p>

@@ -37,12 +37,10 @@ describe("demo ledger", async () => {
     expect(statuses.filter((s) => s === "owed").length).toBeGreaterThan(0);
   });
 
-  it("weekly hisaab speaks the right numbers and flags low wage", () => {
+  it("weekly hisaab speaks days, kharchi and kul baaki, and flags low wage", () => {
     const h = weeklyHisaab(entries, now);
     expect(h).toMatchObject({ days: 5, earned: 3500, received: 1100, owed: 2400, lowRateEmployers: ["Rathore ji"] });
-    expect(hisaabLine(h, "hi")).toBe(
-      "इस हफ्ते 5 दिन काम किया। 3,500 बनता है, 1,100 मिला। 2,400 बाकी है। Rathore ji: यह रेट कम हो सकता है — यूनियन से जाँच करवाएँ।",
-    );
+    expect(hisaabLine(h, "hi")).toBe("इस हफ्ते 5 दिन, खर्ची 0, कुल बाकी 2,400। Rathore ji: यह रेट कम हो सकता है — यूनियन से जाँच करवाएँ।");
   });
 
   it("has 90+ days for the Work Record", () => {
@@ -51,8 +49,8 @@ describe("demo ledger", async () => {
 });
 
 describe("readBack", () => {
-  it("reads the sample entry back in short Hindi sentences", () => {
+  it("reads the sample entry back with the explicit date", () => {
     const f = { date: "2026-11-29", employer_name: "Rathore ji", site: null, hours: 9, agreed_rate_inr: 700, advance_inr: 200, paid_inr: null, coworkers: ["Ramesh"] };
-    expect(readBack(f, "hi", now)).toBe("आज, Rathore ji की साइट। 9 घंटे, 700 रुपये तय। 200 एडवांस। Ramesh साथ थे।");
+    expect(readBack(f, "hi", now)).toBe("आज, 29 नवंबर। Rathore ji। 9 घंटे। 700 तय। 200 एडवांस। Ramesh साथ।");
   });
 });

@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import MicButton from "./MicButton";
 import TapKeypad from "./TapKeypad";
-import { listen, speak, type ListenHandle } from "@/lib/voice";
+import { useHoldToTalk } from "./useHoldToTalk";
+import { speak, warmMic } from "@/lib/voice";
 import { P } from "@/lib/phrases";
 import { tokenize } from "@/lib/numbers";
 import { saveWorker, type Worker } from "@/lib/ledger";
@@ -26,20 +27,20 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
   const [name, setName] = useState("");
   const [trade, setTrade] = useState("");
   const [pin, setPin] = useState("");
-  const [listening, setListening] = useState(false);
-  const [level, setLevel] = useState(0);
   const [caption, setCaption] = useState("");
-  const handle = useRef<ListenHandle | null>(null);
+  const onText = useRef<(t: string) => void>(() => undefined);
+  const talk = useHoldToTalk({
+    useSarvam,
+    onTurn: (r) => {
+      if (r.transcript) onText.current(r.transcript);
+      else if (r.error) setCaption(r.error === "no-speech-api" ? P.noSpeechApi.hi : P.micDenied.hi);
+    },
+  });
 
-  async function ask(line: string, onText: (t: string) => void) {
+  async function ask(line: string, handler: (t: string) => void) {
+    onText.current = handler;
     setCaption(line);
     await speak(line, { server: serverTTS });
-    setListening(true);
-    handle.current = listen({ useSarvam, onLevel: setLevel, onInterim: onText });
-    const r = await handle.current.result;
-    setListening(false);
-    if (r.transcript) onText(r.transcript);
-    else if (r.error) setCaption(r.error === "no-speech-api" ? P.noSpeechApi.hi : P.micDenied.hi);
   }
 
   const cleanName = (t: string) =>
@@ -55,12 +56,10 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
   const askTrade = () => void ask(P.askTrade.hi, (t) => setTrade(matchTrade(t)));
 
   const goTrade = () => {
-    handle.current?.stop();
     setStep("trade");
     askTrade();
   };
   const goPin = () => {
-    handle.current?.stop();
     setStep("pin");
     setCaption(P.askPin.hi);
     void speak(P.askPin.hi, { server: serverTTS });
@@ -83,6 +82,7 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
           type="button"
           onClick={() => {
             setStep("name");
+            void warmMic(); // ask for the mic now, during onboarding, and keep it warm
             askName();
           }}
           className="w-full rounded-3xl bg-saffron py-8 text-3xl font-bold text-white shadow-lg"
@@ -93,7 +93,8 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
 
       {step === "name" && (
         <div className="space-y-4">
-          <MicButton size="md" state={listening ? "listening" : "idle"} level={level} onClick={() => (listening ? handle.current?.stop() : askName())} />
+          <MicButton size="md" state={talk.listening ? "listening" : "idle"} level={talk.level} onPressStart={talk.pressStart} onPressEnd={talk.pressEnd} />
+          {talk.interim && <p className="text-center text-gray-600">🗣 {talk.interim}</p>}
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -109,7 +110,7 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
 
       {step === "trade" && (
         <div className="space-y-4">
-          <MicButton size="md" state={listening ? "listening" : "idle"} level={level} onClick={() => (listening ? handle.current?.stop() : askTrade())} />
+          <MicButton size="md" state={talk.listening ? "listening" : "idle"} level={talk.level} onPressStart={talk.pressStart} onPressEnd={talk.pressEnd} />
           <div className="grid grid-cols-2 gap-2">
             {TRADES.map((t) => (
               <button

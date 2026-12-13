@@ -5,44 +5,58 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import MicButton from "@/components/MicButton";
 import EntryCard from "@/components/EntryCard";
+import SlotChips from "@/components/SlotChips";
+import Hud, { type HudMetrics } from "@/components/Hud";
 import TapEntry from "@/components/TapEntry";
 import TapKeypad from "@/components/TapKeypad";
 import Onboarding from "@/components/Onboarding";
 import ProviderBadge, { serverVoice, useProviders } from "@/components/ProviderBadge";
-import { ANSWER_WAIT_MS, LOW_CONFIDENCE, MAX_FAILURES_BEFORE_TAP } from "@/lib/config";
+import { useHoldToTalk, type TurnMeta } from "@/components/useHoldToTalk";
+import { AUTO_LISTEN_MS, FILLER_AFTER_MS, MAX_HOURS } from "@/lib/config";
 import { STATE_WAGE, wageWarning } from "@/lib/wage";
 import {
+  bareNumber,
   classifyAnswer,
-  detectIntent,
   detectLang,
   extract,
+  isEmptyExtraction,
   isoDate,
   matchKnownName,
   parseCorrection,
   sanityCheck,
-  type Answer,
+  NUMERIC_FIELDS,
   type ExtractContext,
   type Fields,
+  type NumericField,
 } from "@/lib/extract";
+import { detectIntent, type IntentHit } from "@/lib/intents";
 import {
   addEntry,
   clearAll,
   knownNames,
+  live,
   loadEntries,
   loadWorker,
+  sha256Bytes,
   siteFor,
   usualRate,
+  voidFields,
   type Entry,
+  type Extractor,
   type Worker,
 } from "@/lib/ledger";
-import { proofStatus, weeklyHisaab, type Hisaab } from "@/lib/hisaab";
+import { baakiFor, daysThisMonth, proofStatus, totalBaaki, weeklyHisaab, type Hisaab } from "@/lib/hisaab";
 import { formatINR, parseHindiNumber } from "@/lib/numbers";
-import { hisaabLine, P, readBack, type Lang } from "@/lib/phrases";
-import { hasBrowserSTT, listen, playChime, QUIET_RMS, speak, stopSpeaking, type ListenHandle, type ListenResult } from "@/lib/voice";
+import { hisaabLine, P, readBackClips, SLOT_FIELD, type Clip, type Lang, type Line, type Slot } from "@/lib/phrases";
+import { hasBrowserSTT, loadManifest, speakClips, stopSpeaking, playEarcon, tts, warmMicIfGranted, type TurnResult } from "@/lib/voice";
+import { putAudio } from "@/lib/audiostore";
 import { loadDemo } from "@/lib/seed";
 
-type Line = string | { hi: string; en: string };
-type Reply = { kind: Answer; text: string };
+type Input =
+  | { kind: "voice"; r: TurnResult; slot: Slot | null; auto: boolean }
+  | { kind: "button"; v: "yes" | "no" | "cancel" | NumericField };
+
+const TAP_TOGGLE_KEY = "kaambahi.tapToggle";
 
 export default function Home() {
   const router = useRouter();
@@ -50,35 +64,62 @@ export default function Home() {
   const [mounted, setMounted] = useState(false);
   const [worker, setWorker] = useState<Worker | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [level, setLevel] = useState(0);
-  const [live, setLive] = useState("");
-  const [caption, setCaption] = useState("");
+  const [speaking, setSpeaking] = useState(false);
+  const [caption, setCaption] = useState<Line | null>(null);
+  const [activeSlot, setActiveSlot] = useState<Slot | null>(null);
   const [draft, setDraft] = useState<Fields | null>(null);
-  const [awaitingAnswer, setAwaitingAnswer] = useState(false);
+  const [liveFields, setLiveFields] = useState<Fields | null>(null);
+  const [buttons, setButtons] = useState<"confirm" | "which" | null>(null);
   const [tap, setTap] = useState<{ open: boolean; initial: Fields | null; transcript: string }>({ open: false, initial: null, transcript: "" });
   const [hisaab, setHisaab] = useState<Hisaab | null>(null);
   const [voiceOK, setVoiceOK] = useState(true);
   const [settings, setSettings] = useState<"closed" | "open" | "confirm1" | "confirm2">("closed");
   const [pin, setPin] = useState("");
   const [demoConfirm, setDemoConfirm] = useState(false);
+  const [tapToggle, setTapToggle] = useState(false);
+  const [hud, setHud] = useState(false);
+  const [metrics, setMetrics] = useState<HudMetrics>({ releaseToAudioMs: null, sttMs: null, ttsMs: null, provider: "—", audioSeconds: 0, ttsChars: 0 });
 
   // Async voice flows read the latest values through refs.
   const entriesRef = useRef<Entry[]>([]);
+  const workerRef = useRef<Worker | null>(null);
   const prov = useRef(providers);
   prov.current = providers;
   const lang = useRef<Lang>("hi");
-  const failures = useRef(0);
-  const listenRef = useRef<ListenHandle | null>(null);
-  const answerRef = useRef<((r: Reply) => void) | null>(null);
+  const extractFails = useRef(0);
+  const flowBusy = useRef(false);
+  const queue = useRef<Input[]>([]);
+  const waiter = useRef<((i: Input) => void) | null>(null);
+  const speakingSlot = useRef<Slot | null>(null);
+  const interruptedSlot = useRef<Slot | null>(null);
+  const releasedAt = useRef<number | null>(null);
+  const fillerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const talk = useHoldToTalk({
+    useSarvam: providers.sarvam,
+    onPressStart: () => {
+      // Press to interrupt: stop audio now, and remember which slot was playing.
+      if (speakingSlot.current) interruptedSlot.current = speakingSlot.current;
+      stopSpeaking();
+      setHisaab(null);
+    },
+    onTurn: (r, meta) => onTurn(r, meta),
+  });
 
   useEffect(() => {
-    setWorker(loadWorker());
-    const e = loadEntries();
-    entriesRef.current = e;
-    setEntries(e);
+    const w = loadWorker();
+    setWorker(w);
+    workerRef.current = w;
+    refresh();
     setMounted(true);
+    try {
+      setTapToggle(localStorage.getItem(TAP_TOGGLE_KEY) === "1");
+    } catch {
+      /* private mode */
+    }
+    void loadManifest();
+    void warmMicIfGranted();
   }, []);
 
   useEffect(() => {
@@ -86,6 +127,42 @@ export default function Home() {
     setVoiceOK(ok);
     if (!ok) setTap((t) => ({ ...t, open: true }));
   }, [providers.sarvam]);
+
+  // Space = hold to talk on desktop; H = latency HUD.
+  useEffect(() => {
+    const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+    const down = (e: KeyboardEvent) => {
+      if (typing(e) || e.repeat || !workerRef.current) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        talk.pressStart();
+      } else if (e.key === "h" || e.key === "H") setHud((v) => !v);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "Space" && !typing(e)) talk.pressEnd();
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  });
+
+  // localhost only: feed a transcript as if it were a hold-to-talk turn (manual testing without a mic).
+  useEffect(() => {
+    if (!["localhost", "127.0.0.1"].includes(location.hostname)) return;
+    (window as unknown as { __kbTurn?: (t: string) => void }).__kbTurn = (text: string) => {
+      if (speakingSlot.current) interruptedSlot.current = speakingSlot.current;
+      stopSpeaking();
+      onTurn({ transcript: text, audio: null, sttMs: 0 }, { auto: false, releasedAt: performance.now() });
+    };
+  });
+
+  // live slot chips from interim text
+  useEffect(() => {
+    if (talk.listening && talk.interim) setLiveFields(extract(talk.interim, ctx()));
+  }, [talk.interim, talk.listening]);
 
   function refresh() {
     const e = loadEntries();
@@ -98,25 +175,66 @@ export default function Home() {
     return { now: new Date(), knownNames: knownNames(e), siteFor: (emp) => siteFor(e, emp) };
   }
 
-  async function say(line: Line) {
-    const text = typeof line === "string" ? line : line[lang.current];
-    setCaption(text);
-    await speak(text, { server: serverVoice(prov.current), lang: lang.current });
+  // ---------- input queue: voice turns and buttons feed one flow at a time ----------
+  function push(i: Input) {
+    if (waiter.current) {
+      const w = waiter.current;
+      waiter.current = null;
+      w(i);
+    } else if (flowBusy.current) queue.current.push(i);
+    else void runFlow(i);
   }
 
-  async function hear(firstSpeechMs?: number): Promise<ListenResult> {
-    setLive("");
-    setListening(true);
-    const h = listen({ useSarvam: prov.current.sarvam, firstSpeechMs, onLevel: setLevel, onInterim: setLive });
-    listenRef.current = h;
-    const r = await h.result;
-    if (listenRef.current === h) listenRef.current = null;
-    setListening(false);
-    if (r.transcript) {
-      setLive(r.transcript);
-      lang.current = detectLang(r.transcript);
+  function nextInput(): Promise<Input> {
+    const q = queue.current.shift();
+    if (q) return Promise.resolve(q);
+    return new Promise((res) => (waiter.current = res));
+  }
+
+  function onTurn(r: TurnResult, meta: TurnMeta) {
+    const slot = interruptedSlot.current;
+    interruptedSlot.current = null;
+    if (!meta.auto) {
+      releasedAt.current = meta.releasedAt;
+      // nothing playing within 700 ms of release -> a cached "अच्छा…"
+      if (fillerTimer.current) clearTimeout(fillerTimer.current);
+      fillerTimer.current = setTimeout(() => void speakClips([{ text: P.filler.hi }], { server: serverVoice(prov.current) }), FILLER_AFTER_MS);
     }
-    return r;
+    setMetrics((m) => ({ ...m, sttMs: r.sttMs, audioSeconds: prov.current.sarvam && r.audio ? m.audioSeconds + r.audio.size / 4000 : m.audioSeconds }));
+    if (r.transcript) lang.current = detectLang(r.transcript);
+    push({ kind: "voice", r, slot, auto: meta.auto });
+  }
+
+  async function say(line: Line | Clip[], opts: { listenAfter?: boolean } = {}): Promise<Slot | null> {
+    if (fillerTimer.current) clearTimeout(fillerTimer.current);
+    fillerTimer.current = null;
+    const clips: Clip[] = Array.isArray(line) ? line : [{ slot: "confirm", ...line }];
+    setSpeaking(true);
+    const sinceRelease = releasedAt.current === null ? null : performance.now() - releasedAt.current;
+    const interrupted = await speakClips(
+      clips.map((c) => (lang.current === "en" ? { text: c.en, lang: "en" as const } : { text: c.hi, lang: "hi" as const })),
+      {
+        server: serverVoice(prov.current),
+        filler: sinceRelease === null ? undefined : { text: P.filler.hi, afterMs: Math.max(0, FILLER_AFTER_MS - sinceRelease) },
+        onClip: (i) => {
+          speakingSlot.current = clips[i].slot;
+          setActiveSlot(clips[i].slot === "confirm" ? null : clips[i].slot);
+          setCaption({ hi: clips[i].hi, en: clips[i].en });
+        },
+        onFirstAudio: (provider) => {
+          if (releasedAt.current !== null) {
+            const ms = Math.round(performance.now() - releasedAt.current);
+            releasedAt.current = null;
+            setMetrics((m) => ({ ...m, releaseToAudioMs: ms, ttsMs: tts.lastTtsMs, provider, ttsChars: tts.serverChars }));
+          }
+        },
+      },
+    );
+    speakingSlot.current = null;
+    setSpeaking(false);
+    setActiveSlot(null);
+    if (interrupted === null && opts.listenAfter && voiceOK) talk.autoListen(AUTO_LISTEN_MS);
+    return interrupted === null ? null : clips[interrupted].slot;
   }
 
   function openTap(initial: Fields | null, transcript = "") {
@@ -124,88 +242,146 @@ export default function Home() {
     setTap({ open: true, initial, transcript });
   }
 
-  // ---------- main mic ----------
-  async function onMic() {
-    if (listening) {
-      listenRef.current?.stop();
-      return;
-    }
-    if (busy) return;
-    stopSpeaking();
-    setHisaab(null);
+  // ---------- one flow per conversation ----------
+  async function runFlow(first: Input) {
+    flowBusy.current = true;
     setBusy(true);
+    tts.serverChars = 0;
+    setMetrics((m) => ({ ...m, audioSeconds: first.kind === "voice" && prov.current.sarvam && first.r.audio ? first.r.audio.size / 4000 : 0 }));
     try {
-      const r = await hear();
-      await handleUtterance(r);
+      if (first.kind === "voice") await handleUtterance(first.r);
     } finally {
+      flowBusy.current = false;
+      queue.current = [];
+      waiter.current = null;
+      setButtons(null);
       setBusy(false);
-      setAwaitingAnswer(false);
+      setLiveFields(null);
+      talk.stopAuto();
     }
   }
 
-  async function handleUtterance(r: ListenResult) {
-    if (r.error === "mic-denied" || r.error === "no-mic") {
-      await say(P.micDenied);
-      return openTap(null);
-    }
+  async function handleUtterance(r: TurnResult) {
+    if (r.error === "mic-denied" || r.error === "no-mic") return void (await say(P.micDenied));
     if (r.error === "no-speech-api") {
       setVoiceOK(false);
       await say(P.noSpeechApi);
       return openTap(null);
     }
-    const unclear = !r.transcript || (r.confidence > 0 && r.confidence < LOW_CONFIDENCE) || (r.peak > 0 && r.peak < QUIET_RMS && r.transcript.length < 4);
-    if (unclear) {
-      failures.current++;
-      await say(P.notClear);
-      if (failures.current >= MAX_FAILURES_BEFORE_TAP) {
-        await say(P.tapMode);
-        openTap(null, r.transcript);
+    if (!r.transcript) {
+      if (r.slowStart) {
+        if (fillerTimer.current) clearTimeout(fillerTimer.current);
+        return; // the permission prompt took the turn
       }
-      return;
+      if (r.audio && ++extractFails.current >= 2) return saveUnparsed("", r.audio);
+      return void (await say(P.notClear));
     }
-    failures.current = 0;
-    const intent = detectIntent(r.transcript);
-    if (intent === "hisaab") return doHisaab();
-    if (intent === "proof") return doProof();
-    await entryFlow(r.transcript);
+    const hit = detectIntent(r.transcript);
+    if (hit.intent !== "LOG_WORK") return handleIntent(hit);
+    await entryFlow(r.transcript, r.audio);
   }
 
-  async function extractFields(transcript: string): Promise<Fields> {
-    const c = ctx();
-    if (prov.current.openai) {
-      try {
-        const res = await fetch("/api/extract", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ transcript, today: isoDate(new Date()), knownNames: c.knownNames }),
-        });
-        if (res.ok) {
-          const f = (await res.json()) as Fields;
-          const known = c.knownNames ?? [];
-          if (f.employer_name) f.employer_name = matchKnownName(f.employer_name, known) ?? f.employer_name;
-          f.coworkers = f.coworkers.map((n) => matchKnownName(n, known) ?? n);
-          if (!f.site && f.employer_name) f.site = c.siteFor?.(f.employer_name) ?? null;
-          return f;
+  async function handleIntent(hit: IntentHit) {
+    const e = entriesRef.current;
+    switch (hit.intent) {
+      case "QUERY_BALANCE": {
+        const b = hit.name ? baakiFor(e, hit.name) : null;
+        return void (await say(b ? P.balance(b.employer, Math.max(0, b.baaki)) : P.balance(null, totalBaaki(e))));
+      }
+      case "QUERY_DAYS":
+        return void (await say(P.days(daysThisMonth(e))));
+      case "HISAAB": {
+        const h = weeklyHisaab(e);
+        setHisaab(h);
+        return void (await say({ hi: hisaabLine(h, "hi"), en: hisaabLine(h, "en") }));
+      }
+      case "GET_RECORD": {
+        const p = proofStatus(e);
+        if (p.ready) {
+          void say(P.proofReady(p.days));
+          return router.push("/record");
         }
-      } catch {
-        /* fall back to rules */
+        return void (await say(P.proofNotReady(p.days, p.needed)));
       }
+      case "UNDO_LAST": {
+        const last = [...live(e)].reverse().find((x) => (x.kind ?? "work") === "work");
+        if (!last) return void (await say(P.nothingToUndo));
+        await addEntry(voidFields(last), "pichhla hatao", { status: "void", supersedes_id: last.id, demo: workerRef.current?.demo });
+        refresh();
+        return void (await say(P.undone));
+      }
+      case "HELP":
+        return void (await say(P.help));
+      case "CANCEL":
+        return void (await say(P.discarded));
+      default:
+        return void (await say(P.notYet)); // RECONCILE, CONFIRM_SAATHI, SWITCH_PROFILE arrive in later phases
     }
-    return extract(transcript, c);
   }
 
-  async function entryFlow(transcript: string) {
-    let f = await extractFields(transcript);
+  /** Rules first; the LLM only fills slots the rules left empty and never touches a money value they found. */
+  async function extractFields(transcript: string): Promise<{ f: Fields; extractor: Extractor }> {
+    const c = ctx();
+    const f = extract(transcript, c);
+    const gaps = NUMERIC_FIELDS.filter((k) => k !== "overtime_hours" && k !== "kharchi_inr" && k !== "paid_inr" && f[k] === null);
+    if (!prov.current.openai || (!gaps.length && f.employer_name)) return { f, extractor: "rules" };
+    try {
+      const res = await fetch("/api/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript: transcript.slice(0, 300), today: isoDate(new Date()), knownNames: c.knownNames }),
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!res.ok) return { f, extractor: "rules" };
+      const llm = (await res.json()) as Fields;
+      const known = c.knownNames ?? [];
+      const merged: Fields = { ...f };
+      let changed = false;
+      for (const k of NUMERIC_FIELDS) {
+        if (merged[k] === null && typeof llm[k] === "number") {
+          merged[k] = llm[k];
+          changed = true;
+        }
+      }
+      if (!merged.employer_name && llm.employer_name) {
+        merged.employer_name = matchKnownName(llm.employer_name, known) ?? llm.employer_name;
+        merged.site ??= c.siteFor?.(merged.employer_name) ?? null;
+        changed = true;
+      }
+      if (!merged.coworkers.length && llm.coworkers?.length) {
+        merged.coworkers = llm.coworkers.map((n) => matchKnownName(n, known) ?? n);
+        changed = true;
+      }
+      return { f: merged, extractor: changed ? "both" : "rules" };
+    } catch {
+      return { f, extractor: "rules" };
+    }
+  }
+
+  /** Ask once, then listen hands-free; returns what was said (or "" if nothing). */
+  async function askAndHear(line: Line): Promise<{ text: string; button?: Input & { kind: "button" } }> {
+    await say(line, { listenAfter: true });
+    const inp = await nextInput();
+    if (inp.kind === "button") return { text: "", button: inp };
+    return { text: inp.r.transcript };
+  }
+
+  async function entryFlow(transcript: string, audio: Blob | null) {
+    let { f, extractor } = await extractFields(transcript);
+    if (isEmptyExtraction(f)) {
+      if (++extractFails.current >= 2) return saveUnparsed(transcript, audio);
+      return void (await say(P.notClear));
+    }
+    extractFails.current = 0;
     setDraft(f);
 
-    // Ask only for what is missing, one question at a time, max 2.
+    // Ask only for what is missing, one targeted question at a time, at most 2.
     let asked = 0;
     for (const key of ["agreed_rate_inr", "hours"] as const) {
-      if (f[key] !== null || asked >= 2) continue;
+      if (f[key] !== null || asked >= 2 || (key === "hours" && f.day_fraction === 0.5)) continue;
       asked++;
-      await say(key === "hours" ? P.askHours : P.askRate);
-      const r = await hear(ANSWER_WAIT_MS);
-      const n = r.transcript ? parseHindiNumber(r.transcript) : null;
+      const { text } = await askAndHear(key === "hours" ? P.askHours : P.askRate);
+      const n = text ? parseHindiNumber(text) : null;
       if (n !== null) {
         f = { ...f, [key]: n };
         setDraft(f);
@@ -213,113 +389,115 @@ export default function Home() {
     }
 
     const issue = sanityCheck(f, usualRate(entriesRef.current));
-    if (issue) {
-      await say(P.sanity(issue.heard, issue.suggestion));
-      const r = await hear(ANSWER_WAIT_MS);
-      const n = r.transcript ? parseHindiNumber(r.transcript) : null;
+    if (issue?.field === "date") {
+      const { text, button } = await askAndHear(P.futureDate);
+      if ((button?.v ?? classifyAnswer(text)) !== "yes") f = { ...f, date: isoDate(new Date()) };
+    } else if (issue) {
+      const { text } = await askAndHear(P.sanity(issue.heard, issue.suggestion));
+      const n = text ? parseHindiNumber(text) : null;
       if (n !== null) f = { ...f, [issue.field]: n };
-      setDraft(f);
     }
-    await confirmLoop(f, transcript, true);
+    setDraft(f);
+    await confirmLoop(f, transcript, audio, extractor);
   }
 
-  function toReply(text: string, f: Fields): Reply | null {
-    const kind = classifyAnswer(text);
-    if (kind) return { kind, text };
-    if (text && parseCorrection(text, f, ctx())) return { kind: "no", text }; // "750 tay hua" without "nahi"
-    return null;
-  }
-
-  /** Listen for haan/nahi (asking once more after 8 s of silence) while ✅/❌ buttons also work. */
-  function waitAnswer(f: Fields, voice: boolean): Promise<Reply> {
-    return new Promise((resolve) => {
-      let settled = false;
-      const done = (r: Reply) => {
-        if (settled) return;
-        settled = true;
-        answerRef.current = null;
-        listenRef.current?.stop();
-        setAwaitingAnswer(false);
-        resolve(r);
-      };
-      answerRef.current = done;
-      setAwaitingAnswer(true);
-      if (!voice) return;
-      void (async () => {
-        for (let attempt = 0; attempt < 2 && !settled; attempt++) {
-          const r = await hear(ANSWER_WAIT_MS);
-          if (settled) return;
-          if (r.error) return; // no mic: buttons only
-          const reply = toReply(r.transcript, f);
-          if (reply) return done(reply);
-          if (attempt === 0) await say(P.askAgain);
-        }
-      })();
-    });
-  }
-
-  async function relisten() {
-    if (listening || !answerRef.current || !draft) return;
-    const r = await hear(ANSWER_WAIT_MS);
-    const reply = toReply(r.transcript, draft);
-    if (reply) answerRef.current?.(reply);
-  }
-
-  async function confirmLoop(f: Fields, transcript: string, voice: boolean) {
-    for (let round = 0; round < 6; round++) {
+  async function confirmLoop(f: Fields, transcript: string, audio: Blob | null, extractor: Extractor) {
+    let clips: Clip[] = readBackClips(f);
+    for (let round = 0; round < 10; round++) {
       setDraft(f);
-      await say(`${readBack(f, lang.current)} ${P.isItRight[lang.current]}`);
-      const ans = await waitAnswer(f, voice);
-      if (ans.kind === "yes") return save(f, transcript);
-      if (ans.kind === "cancel") {
-        setDraft(null);
-        return say(P.discarded);
+      setButtons("confirm");
+      if (clips.length) await say(clips, { listenAfter: true });
+      const inp = await nextInput();
+      if (inp.kind === "button") {
+        if (inp.v === "yes") return save(f, transcript, audio, extractor);
+        if (inp.v === "cancel") return discard();
+        if (inp.v === "no") {
+          clips = [];
+          await say(P.whatIsWrong, { listenAfter: true });
+        }
+        continue;
       }
-      let upd = ans.text ? parseCorrection(ans.text, f, ctx()) : null;
-      if (!upd && voice) {
-        await say(P.whatIsWrong);
-        const r = await hear(ANSWER_WAIT_MS);
-        upd = r.transcript ? parseCorrection(r.transcript, f, ctx()) : null;
+      const text = inp.r.transcript;
+      if (!text) {
+        clips = []; // auto-listen heard nothing: wait for ✅/❌ or a press
+        continue;
       }
-      if (!upd) {
-        if (voice) await say(P.notUnderstood);
-        return openTap(f, transcript);
+      const slotField = inp.slot ? (SLOT_FIELD[inp.slot] ?? null) : null;
+      const bare = bareNumber(text);
+      let upd = parseCorrection(text, f, ctx(), slotField);
+      // A bare amount with no slot playing is ambiguous: ask "एडवांस या रेट?"
+      if (upd && bare !== null && !slotField && bare > MAX_HOURS) {
+        setButtons("which");
+        const { text: t2, button } = await askAndHear(P.whichSlot);
+        setButtons("confirm");
+        const which: NumericField | null =
+          button && (button.v === "advance_inr" || button.v === "agreed_rate_inr") ? button.v : /advance|एडवांस|adwans/i.test(t2) ? "advance_inr" : /rate|रेट|tay|तय/i.test(t2) ? "agreed_rate_inr" : null;
+        upd = which ? { [which]: bare } : null;
+        if (!upd) {
+          clips = readBackClips(f, new Date(), ["confirm"]);
+          continue;
+        }
       }
-      f = { ...f, ...upd };
+      if (upd) {
+        f = { ...f, ...upd };
+        const changed = (Object.keys(upd) as (keyof Fields)[]).map(slotOf).filter((s): s is Slot => !!s);
+        clips = readBackClips(f, new Date(), [...new Set(changed)]);
+        continue;
+      }
+      const ans = classifyAnswer(text);
+      if (ans === "yes") return save(f, transcript, audio, extractor);
+      if (ans === "cancel") return discard();
+      if (ans === "no") {
+        clips = [];
+        await say(P.whatIsWrong, { listenAfter: true });
+        continue;
+      }
+      clips = [];
+      await say(P.askAgain, { listenAfter: true });
     }
     openTap(f, transcript);
   }
 
-  async function save(f: Fields, transcript: string) {
-    const e = await addEntry(f, transcript);
-    if (!e) return say(P.saveFailed);
+  async function discard() {
+    setDraft(null);
+    await say(P.discarded);
+  }
+
+  async function save(f: Fields, transcript: string, audio: Blob | null, extractor: Extractor) {
+    setButtons(null);
+    const audio_sha256 = audio ? await sha256Bytes(new Uint8Array(await audio.arrayBuffer())) : null;
+    const e = await addEntry(f, transcript, { audio_sha256, extractor, demo: workerRef.current?.demo });
+    if (!e) return void (await say(P.saveFailed));
+    if (audio) await putAudio(e.id, audio);
     refresh();
     setDraft(null);
-    playChime();
+    playEarcon("saved");
     await say(e.status === "complete" ? P.saved : P.savedIncomplete);
   }
 
-  async function doHisaab() {
-    const h = weeklyHisaab(entriesRef.current);
-    setHisaab(h);
-    await say(hisaabLine(h, lang.current));
-  }
-
-  async function doProof() {
-    const p = proofStatus(entriesRef.current);
-    if (p.ready) {
-      void say(P.proofReady(p.days));
-      router.push("/record");
-    } else await say(P.proofNotReady(p.days, p.needed));
+  /** Never lose a worker's words: after two failed tries, keep the audio as an UNPARSED entry. */
+  async function saveUnparsed(transcript: string, audio: Blob | null) {
+    extractFails.current = 0;
+    const blank: Fields = { date: isoDate(new Date()), employer_name: null, site: null, hours: null, agreed_rate_inr: null, advance_inr: null, paid_inr: null, coworkers: [] };
+    const audio_sha256 = audio ? await sha256Bytes(new Uint8Array(await audio.arrayBuffer())) : null;
+    const e = await addEntry(blank, transcript || "(आवाज़ — unparsed voice note)", { status: "unparsed", audio_sha256, extractor: "rules", demo: workerRef.current?.demo });
+    if (e && audio) await putAudio(e.id, audio);
+    refresh();
+    await say(e ? P.savedUnparsed : P.saveFailed);
   }
 
   async function onTapSubmit(f: Fields) {
     const transcript = tap.transcript || "(बटन से भरा / tap entry)";
     setTap({ open: false, initial: null, transcript: "" });
+    flowBusy.current = true;
     setBusy(true);
     try {
-      await confirmLoop(f, transcript, false);
+      await confirmLoop(f, transcript, null, "tap");
     } finally {
+      flowBusy.current = false;
+      queue.current = [];
+      waiter.current = null;
+      setButtons(null);
       setBusy(false);
     }
   }
@@ -329,7 +507,9 @@ export default function Home() {
     if (hasReal && !demoConfirm) return setDemoConfirm(true);
     setDemoConfirm(false);
     if (await loadDemo()) {
-      setWorker(loadWorker());
+      const w = loadWorker();
+      setWorker(w);
+      workerRef.current = w;
       refresh();
       lang.current = "hi";
       void say(P.demoLoaded);
@@ -340,6 +520,7 @@ export default function Home() {
     if (pin !== worker?.pin) return setPin("");
     clearAll();
     setWorker(null);
+    workerRef.current = null;
     refresh();
     setSettings("closed");
     setPin("");
@@ -350,8 +531,9 @@ export default function Home() {
   if (!mounted) return <main className="mx-auto min-h-screen max-w-md p-4" />;
 
   const today = isoDate(new Date());
-  const todayEntries = entries.filter((e) => e.date === today);
-  const employers = [...new Set(entries.map((e) => e.employer_name).filter((n): n is string => !!n))].slice(-4);
+  const todayEntries = live(entries).filter((e) => e.date === today && (e.kind ?? "work") === "work");
+  const employers = [...new Set(live(entries).map((e) => e.employer_name).filter((n): n is string => !!n))].slice(-4);
+  const micState = talk.listening ? "listening" : speaking ? "speaking" : busy && !buttons ? "busy" : "idle";
   const demoLink = (
     <button type="button" onClick={onDemo} className="mx-auto block text-sm text-sky-800 underline">
       {demoConfirm ? "पक्का? आपका डेटा डेमो से बदल जाएगा — फिर दबाएँ" : "🧪 Demo data load karo"}
@@ -364,6 +546,7 @@ export default function Home() {
         <div>
           <h1 className="text-3xl font-bold text-saffron">कामबही <span className="text-lg text-ink">KaamBahi</span></h1>
           <p className="text-sm text-gray-600">आपकी आवाज़ ही आपकी पर्ची · your voice is your payslip</p>
+          <p className="text-xs text-gray-500">खाता नहीं — सबूत · Not a khata — a saboot.</p>
         </div>
         <div className="flex flex-col items-end gap-1">
           <ProviderBadge status={providers} />
@@ -379,7 +562,7 @@ export default function Home() {
 
       {!worker ? (
         <>
-          <Onboarding useSarvam={providers.sarvam} serverTTS={serverVoice(providers)} onDone={(w) => setWorker(w)} />
+          <Onboarding useSarvam={providers.sarvam} serverTTS={serverVoice(providers)} onDone={(w) => { setWorker(w); workerRef.current = w; }} />
           {demoLink}
         </>
       ) : (
@@ -391,6 +574,22 @@ export default function Home() {
                 न्यूनतम मज़दूरी · {STATE_WAGE.state} ({STATE_WAGE.skill}):{" "}
                 {STATE_WAGE.verified_on ? `₹${formatINR(STATE_WAGE.rupees_per_day)} · ${STATE_WAGE.source_url} · लागू ${STATE_WAGE.effective_from} · जाँचा ${STATE_WAGE.verified_on}` : "अभी जाँचा नहीं गया (not yet verified) — config/states/DL.json"}
               </p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={tapToggle}
+                  onChange={(e) => {
+                    setTapToggle(e.target.checked);
+                    try {
+                      localStorage.setItem(TAP_TOGGLE_KEY, e.target.checked ? "1" : "0");
+                    } catch {
+                      /* private mode */
+                    }
+                  }}
+                  className="h-5 w-5"
+                />
+                दबाकर रखने की जगह एक बार दबाएँ (Tap to start / tap to stop)
+              </label>
               {settings === "open" && (
                 <button type="button" onClick={() => setSettings("confirm1")} className="w-full rounded-2xl bg-red-100 py-3 font-bold text-red-800">
                   🗑 सब मिटाओ (Delete all data)
@@ -398,7 +597,7 @@ export default function Home() {
               )}
               {settings === "confirm1" && (
                 <div className="space-y-2">
-                  <p className="font-bold text-red-700">⚠️ पक्का? सारा हिसाब हमेशा के लिए मिट जाएगा।</p>
+                  <p className="font-bold text-red-700">⚠️ पक्का? सारा हिसाब मिट जाएगा।</p>
                   <div className="flex gap-2">
                     <button type="button" onClick={() => setSettings("open")} className="flex-1 rounded-2xl bg-gray-100 py-3">✖ नहीं</button>
                     <button type="button" onClick={() => setSettings("confirm2")} className="flex-1 rounded-2xl bg-red-600 py-3 font-bold text-white">हाँ, आगे</button>
@@ -419,27 +618,37 @@ export default function Home() {
           <p className="text-xl">🙏 नमस्ते, <b>{worker.name}</b></p>
 
           {voiceOK && (
-            <MicButton state={listening ? "listening" : busy ? "busy" : "idle"} level={level} onClick={onMic} disabled={busy && !listening} />
+            <MicButton state={micState} level={talk.level} onPressStart={talk.pressStart} onPressEnd={talk.pressEnd} tapToggle={tapToggle} />
           )}
 
           <section aria-live="polite" className="min-h-[4.5rem] space-y-1 rounded-2xl bg-white p-3 shadow-inner">
-            <p className="text-lg">🗣 {live || <span className="text-gray-400">{P.speakNow.hi}</span>}</p>
-            {caption && <p className="text-base font-semibold text-sky-900">🔊 {caption}</p>}
+            <p className="text-lg">🗣 {talk.interim || <span className="text-gray-400">{P.speakNow.hi}</span>}</p>
+            {caption && (
+              <>
+                <p className="text-base font-semibold text-sky-900">🔊 {caption.hi}</p>
+                <p className="text-sm text-gray-500">{caption.en}</p>
+              </>
+            )}
           </section>
+
+          {(talk.listening || draft) && <SlotChips fields={draft ?? liveFields} active={activeSlot} />}
 
           {draft && (
             <section className="space-y-3">
               <EntryCard fields={draft} />
-              {awaitingAnswer && (
+              {buttons === "confirm" && (
                 <div className="space-y-2">
                   <div className="flex gap-3">
-                    <button type="button" onClick={() => answerRef.current?.({ kind: "no", text: "" })} aria-label="नहीं, गलत है (No)" className="flex-1 rounded-3xl bg-red-500 py-5 text-4xl text-white shadow">❌</button>
-                    <button type="button" onClick={() => answerRef.current?.({ kind: "yes", text: "" })} aria-label="हाँ, सही है (Yes)" className="flex-[2] rounded-3xl bg-leaf py-5 text-4xl text-white shadow">✅</button>
+                    <button type="button" onClick={() => push({ kind: "button", v: "no" })} aria-label="नहीं, गलत है (No)" className="flex-1 rounded-3xl bg-red-500 py-5 text-4xl text-white shadow">❌</button>
+                    <button type="button" onClick={() => push({ kind: "button", v: "yes" })} aria-label="हाँ, सही है (Yes)" className="flex-[2] rounded-3xl bg-leaf py-5 text-4xl text-white shadow">✅</button>
                   </div>
-                  <div className="flex justify-between text-sm">
-                    <button type="button" onClick={() => answerRef.current?.({ kind: "cancel", text: "" })} className="text-gray-600 underline">🗑 छोड़ो (discard)</button>
-                    {voiceOK && !listening && <button type="button" onClick={relisten} className="text-sky-800 underline">🎤 फिर से सुनो</button>}
-                  </div>
+                  <button type="button" onClick={() => push({ kind: "button", v: "cancel" })} className="text-sm text-gray-600 underline">🗑 छोड़ो (discard)</button>
+                </div>
+              )}
+              {buttons === "which" && (
+                <div className="flex gap-3">
+                  <button type="button" onClick={() => push({ kind: "button", v: "advance_inr" })} className="flex-1 rounded-3xl bg-white py-4 text-xl font-bold shadow">💵 एडवांस</button>
+                  <button type="button" onClick={() => push({ kind: "button", v: "agreed_rate_inr" })} className="flex-1 rounded-3xl bg-white py-4 text-xl font-bold shadow">₹ रेट</button>
                 </div>
               )}
             </section>
@@ -457,10 +666,10 @@ export default function Home() {
 
           {hisaab && (
             <section className="grid grid-cols-3 gap-2 rounded-3xl bg-white p-4 text-center shadow-lg">
-              <p className="col-span-3 text-sm text-gray-600">पिछले 7 दिन · {hisaab.days} दिन काम</p>
+              <p className="col-span-3 text-sm text-gray-600">पिछले 7 दिन · {formatINR(hisaab.days)} दिन काम</p>
               <div><p className="text-xs">💰 बनता है</p><p className="text-2xl font-bold">₹{formatINR(hisaab.earned)}</p></div>
-              <div><p className="text-xs">✅ मिला</p><p className="text-2xl font-bold text-green-700">₹{formatINR(hisaab.received)}</p></div>
-              <div><p className="text-xs">⏳ बाकी</p><p className="text-2xl font-bold text-red-600">₹{formatINR(hisaab.owed)}</p></div>
+              <div><p className="text-xs">🍞 खर्ची</p><p className="text-2xl font-bold text-green-700">₹{formatINR(hisaab.kharchi)}</p></div>
+              <div><p className="text-xs">⏳ कुल बाकी</p><p className="text-2xl font-bold text-red-600">₹{formatINR(hisaab.owed)}</p></div>
               {hisaab.lowRateEmployers.map((e) => (
                 <div key={e} className="col-span-3 rounded-xl bg-red-50 p-2 text-sm font-semibold text-red-700">
                   <p>⚠️ {wageWarning(e).hi}</p>
@@ -475,7 +684,7 @@ export default function Home() {
             {todayEntries.length ? (
               todayEntries.map((e) => (
                 <p key={e.id} className="text-lg font-semibold">
-                  {e.status === "complete" ? "🟢" : "🟠"} {e.employer_name ?? "—"} · {e.hours ?? "?"} घंटे · ₹{e.agreed_rate_inr ?? "?"}
+                  {e.status === "complete" ? "🟢" : "🟠"} {e.employer_name ?? "—"} · {e.day_fraction === 0.5 ? "आधा दिन" : `${e.hours ?? "?"} घंटे`} · ₹{e.agreed_rate_inr ?? "?"}
                 </p>
               ))
             ) : (
@@ -484,11 +693,11 @@ export default function Home() {
           </section>
 
           <div className="grid grid-cols-2 gap-3">
-            <button type="button" disabled={busy} onClick={() => { setBusy(true); void doHisaab().finally(() => setBusy(false)); }}
+            <button type="button" disabled={busy} onClick={() => void runFlowFor({ intent: "HISAAB" })}
               className="rounded-3xl bg-sky-600 py-6 text-xl font-bold text-white shadow-lg disabled:opacity-50">
               <span className="block text-4xl" aria-hidden>🧮</span>हिसाब सुनाओ
             </button>
-            <button type="button" disabled={busy} onClick={() => void doProof()}
+            <button type="button" disabled={busy} onClick={() => void runFlowFor({ intent: "GET_RECORD" })}
               className="rounded-3xl bg-emerald-600 py-6 text-xl font-bold text-white shadow-lg disabled:opacity-50">
               <span className="block text-4xl" aria-hidden>📜</span>मेरा सबूत
             </button>
@@ -503,6 +712,28 @@ export default function Home() {
           {demoLink}
         </>
       )}
+      {hud && <Hud m={metrics} />}
     </main>
   );
+
+  async function runFlowFor(hit: IntentHit) {
+    if (flowBusy.current) return;
+    flowBusy.current = true;
+    setBusy(true);
+    try {
+      await handleIntent(hit);
+    } finally {
+      flowBusy.current = false;
+      setBusy(false);
+    }
+  }
+}
+
+/** Which read-back slot a changed field belongs to. */
+function slotOf(k: keyof Fields): Slot | null {
+  const map: Partial<Record<keyof Fields, Slot>> = {
+    date: "date", employer_name: "employer", site: "employer", hours: "hours", overtime_hours: "hours", day_fraction: "hours",
+    agreed_rate_inr: "rate", kharchi_inr: "kharchi", advance_inr: "advance", paid_inr: "paid", coworkers: "coworkers",
+  };
+  return map[k] ?? null;
 }

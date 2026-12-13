@@ -2,6 +2,9 @@
 import { daysAgo, type Fields } from "./extract";
 import { GENESIS_HASH, makeEntry, saveEntries, saveWorker, type Entry, type Worker } from "./ledger";
 
+/** The sentence spoken on stage (also pre-rendered). */
+export const DEMO_SENTENCE = "Aaj Rathore ji ki site pe saade aath ghante, saade paanch sau tay, dhai sau advance, Ramesh bhi tha.";
+
 const RATHORE = { employer_name: "Rathore ji", site: "Sector 62", rate: 700 };
 const SHARMA = { employer_name: "Sharma ji", site: "Noida Ext", rate: 800 };
 
