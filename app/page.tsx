@@ -125,6 +125,12 @@ export default function Home() {
     } catch {
       /* private mode */
     }
+    // /?demo=1: load the seed straight away (asks first if real data would be replaced)
+    if (new URLSearchParams(location.search).get("demo") === "1") {
+      history.replaceState(null, "", "/");
+      if (loadEntries().length > 0 && !w?.demo) setDemoConfirm(true); // real data: the button asks to confirm
+      else if (!w?.demo) void onDemo();
+    }
     void loadManifest();
     void warmMicIfGranted();
     // receipts that could not be fetched earlier (offline, server down)

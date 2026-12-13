@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { dayStatuses, sha256Fallback, sha256Hex, totals, verifyChain } from "../lib/ledger";
 import { buildDemo } from "../lib/seed";
-import { proofStatus, weeklyHisaab } from "../lib/hisaab";
+import { baakiFor, proofStatus, weeklyHisaab } from "../lib/hisaab";
+import { bandOf, summarizeDays } from "../lib/bands";
+import { compareClaim, extractClaim } from "../lib/reconcile";
 import { hisaabLine, readBack } from "../lib/phrases";
 
 const now = new Date(2026, 10, 29, 20, 0);
@@ -18,10 +20,13 @@ describe("hashing", () => {
 });
 
 describe("demo ledger", async () => {
-  const { entries } = await buildDemo(now);
+  const seedNow = new Date(2026, 11, 13, 20, 0);
+  const { entries, plan } = await buildDemo(seedNow, { 47: "a".repeat(64), 93: "b".repeat(64) });
+  const dates = entries.map((e) => e.date);
 
-  it("has 95 logged days and an intact hash chain", async () => {
-    expect(new Set(entries.map((e) => e.date)).size).toBe(95);
+  it("has 98 logged days, all demo, and an intact hash chain", async () => {
+    expect(new Set(dates).size).toBe(98);
+    expect(entries.every((e) => e.demo)).toBe(true);
     expect(await verifyChain(entries)).toBe(-1);
   });
 
@@ -30,21 +35,48 @@ describe("demo ledger", async () => {
     expect(await verifyChain(tampered)).toBe(10);
   });
 
-  it("owes exactly 2,400 (all from Rathore ji this week)", () => {
-    expect(totals(entries).owed).toBe(2400);
+  it("Rathore ji: 23 days, 17 Nov–12 Dec at 550, owes exactly 8,850; Sharma ji: 75 days at 750, settled", () => {
+    const r = entries.filter((e) => e.employer_name === "Rathore ji");
+    expect(r).toHaveLength(23);
+    expect([r[0].date, r[22].date]).toEqual(["2026-11-17", "2026-12-12"]);
+    expect(new Set(r.map((e) => e.agreed_rate_inr))).toEqual(new Set([550]));
+    const sum = (k: "kharchi_inr" | "advance_inr" | "paid_inr") => r.reduce((s, e) => s + (e[k] ?? 0), 0);
+    expect([sum("kharchi_inr"), sum("advance_inr"), sum("paid_inr")]).toEqual([2000, 1000, 800]);
+    const sharma = entries.filter((e) => e.employer_name === "Sharma ji");
+    expect(sharma).toHaveLength(75);
+    expect(sharma.every((e) => e.agreed_rate_inr === 750 && e.date < "2026-11-17")).toBe(true);
+    expect(baakiFor(entries, "Sharma ji")!.baaki).toBe(0);
+    expect(baakiFor(entries, "Rathore ji")!.baaki).toBe(8850);
+    expect(totals(entries).owed).toBe(8850);
     const statuses = [...dayStatuses(entries).values()];
-    expect(statuses.filter((s) => s === "incomplete").length).toBe(3);
-    expect(statuses.filter((s) => s === "owed").length).toBeGreaterThan(0);
+    expect(statuses.filter((s) => s === "incomplete").length).toBe(2);
+  });
+
+  it("94 qualifying: 94 same-day receipts, 4 backfilled, 18 confirmed by Ramesh", () => {
+    const s = summarizeDays(entries.map((e, i) => ({ date: e.date, band: bandOf(e.date, plan[i].server_time), saathi: plan[i].saathi })));
+    expect(s.days_by_band).toEqual({ same_day: 94, late: 0, backfilled: 4, pending: 0 });
+    expect(s.saathi_confirmed).toBe(18);
+    expect(s.qualifying).toBe(94);
+    expect(entries.filter((_, i) => plan[i].saathi).every((e) => e.employer_name === "Rathore ji" && e.coworkers.includes("Ramesh"))).toBe(true);
+  });
+
+  it("voice notes sit on days 47 and 93 only", () => {
+    expect(entries.flatMap((e, i) => (e.audio_sha256 ? [i + 1] : []))).toEqual([47, 93]);
   });
 
   it("weekly hisaab speaks days, kharchi and kul baaki, and flags low wage", () => {
-    const h = weeklyHisaab(entries, now);
-    expect(h).toMatchObject({ days: 5, earned: 3500, received: 1100, owed: 2400, lowRateEmployers: ["Rathore ji"] });
-    expect(hisaabLine(h, "hi")).toBe("इस हफ्ते 5 दिन, खर्ची 0, कुल बाकी 2,400। Rathore ji: यह रेट कम हो सकता है — यूनियन से जाँच करवाएँ।");
+    const h = weeklyHisaab(entries, seedNow);
+    expect(h).toMatchObject({ days: 5, owed: 8850, lowRateEmployers: ["Rathore ji"] });
+    expect(hisaabLine(h, "hi")).toContain("कुल बाकी 8,850");
   });
 
   it("has 90+ days for the Work Record", () => {
-    expect(proofStatus(entries, now)).toEqual({ days: 95, needed: 0, ready: true });
+    expect(proofStatus(entries, seedNow)).toEqual({ days: 98, needed: 0, ready: true });
+  });
+
+  it("hisaab milao on the seed: 'tere 18 din hue, 6,000 diye' is 5 days and 4,950 apart", () => {
+    const cmp = compareClaim(extractClaim("tere 18 din hue, 6,000 diye", seedNow), entries, "Rathore ji");
+    expect(cmp.speech[0].hi).toBe("आपके 23 दिन दर्ज हैं, वे 18 बोल रहे — 5 दिन और 4,950 रुपये का फ़र्क।");
   });
 });
 
