@@ -4,6 +4,8 @@ import { formatINR as n } from "./numbers";
 import { daysAgo, type Fields, type NumericField } from "./extract";
 import type { Hisaab } from "./hisaab";
 import { wageWarning } from "./wage";
+import { getLocale, MONTHS } from "./i18n";
+import { localize, VOC } from "./phrases-i18n";
 
 export type Lang = "hi" | "en";
 export type Line = { hi: string; en: string };
@@ -12,15 +14,15 @@ const HI_MONTHS = ["जनवरी", "फरवरी", "मार्च", "अ
 const EN_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export function dateWord(date: string, lang: Lang, now = new Date()): string {
-  if (date === daysAgo(0, now)) return lang === "hi" ? "आज" : "Today";
-  if (date === daysAgo(1, now)) return lang === "hi" ? "कल" : "Yesterday";
-  if (date === daysAgo(2, now)) return lang === "hi" ? "परसों" : "Day before yesterday";
+  if (date === daysAgo(0, now)) return lang === "hi" ? VOC[getLocale()].today : "Today";
+  if (date === daysAgo(1, now)) return lang === "hi" ? VOC[getLocale()].yesterday : "Yesterday";
+  if (date === daysAgo(2, now)) return lang === "hi" ? VOC[getLocale()].dayBefore : "Day before yesterday";
   return explicitDate(date, lang);
 }
 
 export function explicitDate(date: string, lang: Lang): string {
   const [, m, d] = date.split("-").map(Number);
-  return lang === "hi" ? `${d} ${HI_MONTHS[m - 1]}` : `${d} ${EN_MONTHS[m - 1]}`;
+  return lang === "hi" ? `${d} ${MONTHS[getLocale()][m - 1] ?? HI_MONTHS[m - 1]}` : `${d} ${EN_MONTHS[m - 1]}`;
 }
 
 /** "आज, 13 दिसंबर" — the explicit date is always said. */
@@ -31,7 +33,7 @@ export function dateLine(date: string, now = new Date()): Line {
   return hi === ex("hi") ? { hi, en } : { hi: `${hi}, ${ex("hi")}`, en: `${en}, ${ex("en")}` };
 }
 
-export const P = {
+const P_BASE = {
   askName: { hi: "आपका नाम बोलिए।", en: "Please say your name." },
   askTrade: { hi: "आप क्या काम करते हैं?", en: "What work do you do?" },
   askPin: { hi: "चार अंक का पिन दबाइए।", en: "Tap a four digit PIN." },
@@ -98,6 +100,8 @@ export const P = {
   hidden: { hi: "सब छिपा दिया। कोड यूनियन साथी को दीजिए। तीस दिन तक वापस आ सकता है।", en: "Everything is hidden. Give the code to a union saathi. It can come back for 30 days." },
   restored: { hi: "आपका पुराना हिसाब वापस आ गया।", en: "Your old record is back." },
 };
+/** Prompts in the open interface language (Hindi unless a Bengali, Marathi or Kannada locale is active). */
+export const P = localize(P_BASE, getLocale);
 
 export type Slot = "date" | "employer" | "hours" | "rate" | "kharchi" | "advance" | "paid" | "coworkers" | "confirm";
 export const SLOT_FIELD: Partial<Record<Slot, NumericField>> = {
@@ -110,19 +114,20 @@ export interface Clip extends Line {
 /** Read-back as short clips, one per slot, about 20 words in all, ending with "सही है?". */
 export function readBackClips(f: Fields, now = new Date(), only?: Slot[]): Clip[] {
   const c: Clip[] = [];
+  const V = VOC[getLocale()];
   const want = (s: Slot) => !only || only.includes(s);
   if (want("date")) c.push({ slot: "date", ...dateLine(f.date, now) });
   if (want("employer") && (f.employer_name || f.site)) c.push({ slot: "employer", hi: `${f.employer_name ?? f.site}`, en: `${f.employer_name ?? f.site}` });
   if (want("hours")) {
-    if (f.day_fraction === 0.5) c.push({ slot: "hours", hi: "आधा दिन", en: "Half day" });
-    else if (f.hours !== null) c.push({ slot: "hours", hi: `${n(f.hours)} घंटे`, en: `${n(f.hours)} hours` });
-    if (f.overtime_hours) c.push({ slot: "hours", hi: `${n(f.overtime_hours)} घंटे ओवरटाइम`, en: `${n(f.overtime_hours)} hours overtime` });
+    if (f.day_fraction === 0.5) c.push({ slot: "hours", hi: V.halfDay, en: "Half day" });
+    else if (f.hours !== null) c.push({ slot: "hours", hi: V.hours(n(f.hours)), en: `${n(f.hours)} hours` });
+    if (f.overtime_hours) c.push({ slot: "hours", hi: V.overtime(n(f.overtime_hours)), en: `${n(f.overtime_hours)} hours overtime` });
   }
-  if (want("rate") && f.agreed_rate_inr !== null) c.push({ slot: "rate", hi: `${n(f.agreed_rate_inr)} तय`, en: `₹${n(f.agreed_rate_inr)} agreed` });
-  if (want("kharchi") && f.kharchi_inr) c.push({ slot: "kharchi", hi: `${n(f.kharchi_inr)} खर्ची`, en: `₹${n(f.kharchi_inr)} kharchi` });
-  if (want("advance") && f.advance_inr) c.push({ slot: "advance", hi: `${n(f.advance_inr)} एडवांस`, en: `₹${n(f.advance_inr)} advance` });
-  if (want("paid") && f.paid_inr) c.push({ slot: "paid", hi: `${n(f.paid_inr)} मिले`, en: `₹${n(f.paid_inr)} paid` });
-  if (want("coworkers") && f.coworkers.length) c.push({ slot: "coworkers", hi: `${f.coworkers.join(", ")} साथ`, en: `With ${f.coworkers.join(", ")}` });
+  if (want("rate") && f.agreed_rate_inr !== null) c.push({ slot: "rate", hi: V.agreed(n(f.agreed_rate_inr)), en: `₹${n(f.agreed_rate_inr)} agreed` });
+  if (want("kharchi") && f.kharchi_inr) c.push({ slot: "kharchi", hi: V.kharchi(n(f.kharchi_inr)), en: `₹${n(f.kharchi_inr)} kharchi` });
+  if (want("advance") && f.advance_inr) c.push({ slot: "advance", hi: V.advance(n(f.advance_inr)), en: `₹${n(f.advance_inr)} advance` });
+  if (want("paid") && f.paid_inr) c.push({ slot: "paid", hi: V.paid(n(f.paid_inr)), en: `₹${n(f.paid_inr)} paid` });
+  if (want("coworkers") && f.coworkers.length) c.push({ slot: "coworkers", hi: V.withNames(f.coworkers.join(", ")), en: `With ${f.coworkers.join(", ")}` });
   c.push({ slot: "confirm", ...P.isItRight });
   return c;
 }
@@ -132,7 +137,7 @@ export function readBack(f: Fields, lang: Lang, now = new Date()): string {
   return readBackClips(f, now)
     .filter((c) => c.slot !== "confirm")
     .map((c) => c[lang])
-    .join(lang === "hi" ? "। " : ". ") + (lang === "hi" ? "।" : ".");
+    .join(lang === "hi" ? VOC[getLocale()].stop : ". ") + (lang === "hi" ? VOC[getLocale()].stop.trim() : ".");
 }
 
 /** "इस हफ्ते 5 दिन, खर्ची 2,000, कुल बाकी 8,850।" plus the minimum-wage flag (with its source rule). */
@@ -140,7 +145,7 @@ export function hisaabLine(h: Hisaab, lang: Lang): string {
   if (h.days === 0 && h.owed === 0) return P.noEntriesWeek[lang];
   const lines =
     lang === "hi"
-      ? [`इस हफ्ते ${n(h.days)} दिन, खर्ची ${n(h.kharchi)}, कुल बाकी ${n(h.owed)}।`]
+      ? [VOC[getLocale()].week(n(h.days), n(h.kharchi), n(h.owed))]
       : [`This week ${n(h.days)} days, kharchi ${n(h.kharchi)}, total owed ${n(h.owed)}.`];
   for (const emp of h.lowRateEmployers) lines.push(wageWarning(emp)[lang]);
   return lines.join(" ");

@@ -40,6 +40,8 @@ Website: [kaambahi.vercel.app/welcome](https://kaambahi.vercel.app/welcome). Pho
 | **Saathi** (`/s#token`) | A co-worker scans the worker's QR in person and gets a Bengali page with ▶ শুনুন and big ✅ হ্যাঁ / ❌ না buttons. The server signs the answer, and the worker's phone picks it up within 1.5 s. |
 | **Household** | Each person has their own profile and keypad PIN, so a woman's days are hers. "Sunita bhi thi" also credits the day to Sunita's own record. The installed app shows a neutral name ("Diary") and icon. |
 | **Safety** | The first run speaks about 30 s of consent. "सब मिटाओ" hides everything at once and shows a one-time restore code for the union. The data can be restored for 30 days, then it is hard-deleted. No one, contractor included, can make the evidence vanish instantly. |
+| **Languages** | Hindi, Bengali, Marathi and Kannada. A switch on every screen changes the interface, the microphone language (`hi-IN`, `bn-IN`, `mr-IN`, `kn-IN`), the read-back words and the voice. Share a language with `/?lang=kn`. Native digits and the number words a worker says ("साडेपाचशे", "ಐನೂರು ಐವತ್ತು", "সাড়ে পাঁচশো") are understood, and tests check one full sentence per language. A spoken reply needs a browser voice for that language, or the optional Sarvam key; otherwise the reply shows on screen. Prompts outside the main flow fall back to Hindi, and the translations want a native-speaker review before real use. |
+| **Accounts** | Sign up with a name and a four-digit PIN, then log in from the account list. Each account on a phone has its own entries and Work Record. Five wrong PINs lock logins for 30 seconds, and logout ends the session. Accounts are stored on the phone, not on a server, so a new phone starts empty (restore needs the union code from "सब मिटाओ"). |
 
 Speech is **Hindi with Bhojpuri words**: our own normaliser handles Hindi, Hinglish and Bhojpuri number words such as *saade saat sau* = 750 and
 *paune do sau* = 175. Bengali is the second language, used in the saathi flow.
@@ -141,7 +143,7 @@ WhatsApp messages, SMS or calls, and never contacts a contractor.
 ## Tests
 
 ```bash
-npm test        # vitest: 156 tests
+npm test        # vitest: 204 tests
 npm run build   # production build, no .env needed
 ```
 

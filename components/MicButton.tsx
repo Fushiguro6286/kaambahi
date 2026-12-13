@@ -1,6 +1,7 @@
 "use client";
 import { useRef } from "react";
 import { HourglassIcon, MicIcon, SpeakerIcon } from "@/components/Icons";
+import { useT } from "@/lib/i18n";
 
 export type MicState = "idle" | "listening" | "busy" | "speaking";
 
@@ -26,11 +27,12 @@ const K = Array.from({ length: BARS }, (_, i) => 0.55 + 0.45 * Math.abs(Math.sin
 export default function MicButton({ state, level, onPressStart, onPressEnd, tapToggle, size = "lg", disabled }: Props) {
   const scene = useRef<HTMLDivElement>(null);
   const listening = state === "listening";
+  const tx = useT();
   const label = listening
-    ? tapToggle ? "रोकने के लिए दबाएँ (Tap to stop)" : "छोड़िए तो रुकेगा (Release to stop)"
+    ? tapToggle ? `${tx("tapStop")} (Tap to stop)` : `${tx("release")} (Release to stop)`
     : state === "speaking"
-      ? "बीच में बोलने के लिए दबाइए (Press to interrupt)"
-      : tapToggle ? "बोलने के लिए दबाएँ (Tap to speak)" : "दबाकर रखिए और बोलिए (Hold to talk)";
+      ? `${tx("interrupt")} (Press to interrupt)`
+      : tapToggle ? `${tx("tapSpeak")} (Tap to speak)` : `${tx("holdTalk")} (Hold to talk)`;
 
   // Tilt toward the pointer without re-rendering React on every move.
   function tilt(e: React.PointerEvent) {

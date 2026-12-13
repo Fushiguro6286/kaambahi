@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import DemoKeys from "@/components/DemoKeys";
 import BottomNav from "@/components/BottomNav";
+import AuthGate from "@/components/AuthGate";
 
 // Committed woff2 files (SIL OFL, see app/fonts/OFL.txt): builds work offline and in Docker.
 // Three faces, chained in tailwind's font stack so each script falls through to its own face.
@@ -25,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="hi" className={`${latin.variable} ${deva.variable} ${beng.variable} ${serifLatin.variable} ${serifDeva.variable}`}>
       <body className="min-h-screen font-sans antialiased">
         <DemoKeys />
-        {children}
+        <AuthGate>{children}</AuthGate>
         <BottomNav />
       </body>
     </html>

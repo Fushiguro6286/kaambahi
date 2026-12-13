@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import Calendar from "@/components/Calendar";
 import EntryCard from "@/components/EntryCard";
 import { serverVoice, useProviders } from "@/components/ProviderBadge";
+import { useT } from "@/lib/i18n";
+import AnimatedNumber from "@/components/AnimatedNumber";
 import { dayStatuses, live, loadEntries, loadWorker, totals, type Entry } from "@/lib/ledger";
 import { formatINR } from "@/lib/numbers";
 import { readBack } from "@/lib/phrases";
@@ -16,6 +18,7 @@ import DemoStamp from "@/components/DemoStamp";
 import { activeProfileId, forProfile, loadProfiles } from "@/lib/profiles";
 
 export default function LedgerPage() {
+  const tx = useT();
   const providers = useProviders();
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [month, setMonth] = useState(() => new Date());
@@ -53,9 +56,9 @@ export default function LedgerPage() {
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 p-4 pb-10">
       {loadWorker()?.demo && <DemoStamp corner />}
       <header className="flex items-center justify-between">
-        <Link href="/" className="chip-link !px-4 !py-2" aria-label="वापस (back)">‹ <span className="text-sm">घर</span></Link>
+        <Link href="/" className="chip-link !px-4 !py-2" aria-label="वापस (back)">‹ <span className="text-sm">{tx("home")}</span></Link>
         <h1 className="text-center font-serif text-2xl font-extrabold text-ink">
-          खाता <span className="text-base font-semibold text-gray-500">Ledger</span>
+          {tx("ledger")} <span className="text-base font-semibold text-gray-500">Ledger</span>
           {activeProfileId() !== "p1" && <span className="block text-sm font-semibold text-gray-600">{loadProfiles().find((p) => p.id === activeProfileId())?.name}</span>}
         </h1>
         <span className="w-12" />
@@ -63,12 +66,12 @@ export default function LedgerPage() {
 
       <section className="grid grid-cols-2 gap-2 text-center">
         {[
-          ["दिन · days", String(t.days), ""],
-          ["कमाई · earned", `₹${formatINR(t.earned)}`, ""],
-          ["मिला · received", `₹${formatINR(t.received)}`, "text-green-700"],
-          ["बाकी · owed", `₹${formatINR(t.owed)}`, "text-red-600"],
+          [`${tx("days")} · days`, <AnimatedNumber key="d" to={t.days} />, ""],
+          [`${tx("earned")} · earned`, <AnimatedNumber key="e" to={t.earned} prefix="₹" />, ""],
+          [`${tx("received")} · received`, <AnimatedNumber key="r" to={t.received} prefix="₹" />, "text-green-700"],
+          [`${tx("owed")} · owed`, <AnimatedNumber key="o" to={t.owed} prefix="₹" />, "text-red-600"],
         ].map(([label, value, color]) => (
-          <div key={label} className="rounded-2xl bg-white p-3 shadow">
+          <div key={label as string} className="rounded-2xl bg-white p-3 shadow">
             <p className="text-[0.7rem] uppercase tracking-wider text-gray-500">{label}</p>
             <p className={`font-serif text-3xl font-extrabold ${color}`}>{value}</p>
           </div>
@@ -110,7 +113,7 @@ export default function LedgerPage() {
 
       {!entries.length && (
         <p className="text-center text-gray-600">
-          अभी कोई एंट्री नहीं। <Link href="/" className="text-sky-800 underline">बोलकर जोड़िए</Link>
+          {tx("noEntries")} <Link href="/" className="text-sky-800 underline">{tx("speakToAdd")}</Link>
         </p>
       )}
     </main>
