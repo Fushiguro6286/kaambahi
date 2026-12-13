@@ -1,34 +1,46 @@
 # कामबही · KaamBahi — *your voice is your payslip*
 
-A voice-first work ledger for India's daily-wage and migrant workers: construction beldars, naka workers, domestic workers.
+**Not a khata — a saboot.** The worker's own voice, recorded the same day, confirmed by co-workers.
 
-**Live:** https://kaambahi.vercel.app (open in Chrome, allow the mic) · **Pitch deck:** [docs/KaamBahi-pitch-deck.pdf](docs/KaamBahi-pitch-deck.pdf)
+KaamBahi is a voice-first work-evidence ledger for India's daily-wage construction workers. A worker speaks one Hindi sentence a day.
+KaamBahi understands it, reads it back, takes corrections by voice, and keeps the worker's own voice as evidence. A server signs and
+timestamps each entry, and co-workers can confirm it. KaamBahi then builds a QR-verifiable **Work Record** (काम का रिकॉर्ड):
+worker-recorded evidence for a registered union or employer to check and sign. **It is not a government certificate.**
+
+Pitch deck: [docs/KaamBahi-pitch-deck.pdf](docs/KaamBahi-pitch-deck.pdf)
 
 ## The problem
 
-Daily-wage workers are paid in cash, on verbal promises, by contractors who change every few weeks. They usually have no record of
-which days they worked, what rate was agreed, how much advance they got, or how much is still owed. Wage theft is hard to argue when
-you have nothing written down. Construction welfare-board registration under the Code on Social Security 2020 (in force since 21 Nov 2025) asks for **90 days of
-work in 12 months**, and most workers can't show it.
+- **Registration needs proof of days.** Under the Code on Social Security, 2020, in force since 21 Nov 2025 (as notified by the
+  [Government of India, Nov 2025](https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251122702601.pdf)),
+  a building worker registers with the welfare board after at least **90 days of building or construction work in the preceding
+  12 months**: [Section 106](https://www.indiacode.nic.in/bitstream/123456789/16823/1/aA2020-36.pdf). Workers paid in cash, on verbal
+  promises, by contractors who change every few weeks rarely have anything that shows those 90 days.
+- **Nobody else is counting either.** In its audit of construction workers' welfare in Delhi (2019-20 to 2022-23), tabled on
+  4 Aug 2025, the CAG found the Delhi government had no reliable data on how many such workers there are
+  ([CAG Report No. 2 of 2025](https://cag.gov.in/en/audit-report/details/122209)).
+- **The workforce is huge and informal.** The e-Shram portal for unorganised workers had **31.89 crore** registrations by
+  25 Aug 2026, and construction is one of its largest occupation groups
+  ([PIB backgrounder, 25 Aug 2026](https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/aug/doc_9692_20260825_14270901.pdf)).
+- **Wages go missing at settlement.** Days get short-counted or the rate gets cut. That is hard to argue when nothing is written down,
+  and paper registers don't work for low-literacy workers on cheap, shared Android phones.
 
-Paper registers and forms don't work for people who are low-literacy, use cheap Android phones, and speak Hindi, Bhojpuri or Hinglish.
+## What it does
 
-## What KaamBahi does
+| Screen | What happens |
+|---|---|
+| **Home** (`/`) | Hold to talk: *"Aaj Rathore ji ki site pe saade aath ghante, saade paanch sau tay, dhai sau advance, Ramesh bhi tha."* It asks only for missing slots, reads the entry back in short clips (barge-in works), and takes corrections ("700 nahi 750"). Voice questions: *kitna baaki?*, *hisaab sunao*, *saboot banao*, *hisaab milao*, *Ramesh se confirm karwao*, *Sunita ka khata*. A tap keypad covers phones with no mic or speech support. |
+| **Ledger** (`/ledger`) | Calendar: green = settled, red = owed, orange = incomplete, grey = not logged. Each card shows its evidence band, saathi confirmations, ▶ the worker's own voice, and a red "बदला गया: old → new" if a row was edited after signing. |
+| **Work Record** (`/record`) | Bilingual and printable, with a watermark on every page. It shows a per-day table with bands, totals, a "Board form ke liye details" block (deliberately *not* a form), a signer block, and a QR. "Record sunao" reads it in 3 lines or fewer. |
+| **Verifier** (`/v#…`) | Client-only WebCrypto check against committed public keys: green **VALID** or red **INVALID**, plus the masked name, period, days by band, saathi count and signer. It never shows wages, employer names or audio. |
+| **Hisaab milao** | The contractor speaks into the same mic ("tere 18 din hue, 6,000 diye"). The app answers with the difference in two lines and a side-by-side table. A promise is saved as a signed *vaada* note. A denial offers "यूनियन साथी को दिखाएँ?". The other person's audio is never stored, and nobody is contacted. |
+| **Union review** (`/union/review`) | Behind a signer PIN. Shows the queue of submitted records, days by band, sites, ▶ 3 voices and "Record sunao". Approve or reject with a reason in a plain textarea (dictate it with Wispr Flow). Approval re-signs the record, and the worker then sees "यूनियन ने जाँच की ✓". |
+| **Saathi** (`/s#token`) | A co-worker scans the worker's QR in person and gets a Bengali page with ▶ শুনুন and big ✅ হ্যাঁ / ❌ না buttons. The server signs the answer, and the worker's phone picks it up within 1.5 s. |
+| **Household** | Each person has their own profile and keypad PIN, so a woman's days are hers. "Sunita bhi thi" also credits the day to Sunita's own record. The installed app shows a neutral name ("Diary") and icon. |
+| **Safety** | The first run speaks about 30 s of consent. "सब मिटाओ" hides everything at once and shows a one-time restore code for the union. The data can be restored for 30 days, then it is hard-deleted. No one, contractor included, can make the evidence vanish instantly. |
 
-Each evening the worker taps one big mic button and speaks for about 10 seconds:
-
-> "Aaj Rathore ji ki site pe 9 ghante kaam kiya, 700 tay hua, 200 advance mila, Ramesh bhi tha."
-
-KaamBahi:
-
-1. **Understands it**: date, employer, site, hours, agreed rate, advance, payment and co-workers. It parses Hindi number words such as *saade saat sau* = 750 and *paune do sau* = 175.
-2. **Asks only for what's missing**, one question at a time ("कितने रुपये तय हुए थे?").
-3. **Reads it back** aloud and on a card with icons, then listens for *haan / nahi*. You can correct it by voice: "700 nahi 750" or "ghante 8".
-4. **Saves it** with a timestamp and a **SHA-256 hash chain**, so any later edit can be detected.
-5. **Speaks the weekly hisaab**: "इस हफ्ते 5 दिन काम किया। 3,500 बनता है, 1,100 मिला। 2,400 बाकी है।" It warns when a rate is below minimum wage.
-6. **Builds a printable bilingual Work Record** (काम का रिकॉर्ड): worker-recorded evidence for a registered union or employer to check and sign. Not a government certificate.
-
-It also works with **no microphone and no speech support**. In that case it switches to an icon keypad (tap mode).
+Speech is **Hindi with Bhojpuri words**: our own normaliser handles Hindi, Hinglish and Bhojpuri number words such as *saade saat sau* = 750 and
+*paune do sau* = 175. Bengali is the second language, used in the saathi flow.
 
 ## One-command start
 
@@ -36,85 +48,134 @@ It also works with **no microphone and no speech support**. In that case it swit
 docker compose up --build
 ```
 
-Open **http://localhost:3000** in **Chrome** and allow the microphone. No `.env` and no keys are needed.
+Open **http://localhost:3000** in Chrome and allow the microphone. You need no `.env` and no keys. Docker sets `DATA_DIR=/data`, which
+turns on signing (with a dev key), receipts and the saathi flow.
 
-> Tip: tap **"🧪 Demo data load karo"** to load *Sunil Kumar (Beldar)*. That gives 95 days over about 4 months at two sites, ₹2,400 currently owed by Rathore ji, and a ready Work Record. The demo PIN is `1234`.
+- **Demo:** open **http://localhost:3000/?demo=1**. It loads *Sunil Kumar* (beldar, Delhi):
+  - 98 days logged, 94 of them counting;
+  - Rathore ji, Sector 62: 23 days at ₹550, with ₹8,850 owed;
+  - Sharma ji: 75 earlier days;
+  - 18 days confirmed by Ramesh;
+  - Sunita's own profile with 12 days.
 
-Local dev without Docker: `npm install && npm run dev`.
+  Every screen with seeded data carries a DEMO stamp. The demo PINs are Sunil 1234, Sunita 5678 and union signer 4321.
+- **Demo hotkeys** (localhost and demo data only):
+  - R resets the seed;
+  - T tampers day 47 so you can watch the ledger catch it;
+  - H shows the latency HUD;
+  - F forces cached or browser voice;
+  - 1–4 play `public/backup/beat{n}.mp4`.
+- **Phones across the internet** (saathi QR, stage demo): `docker compose --profile tunnel up --build`, then read the
+  `trycloudflare.com` URL from `docker compose logs tunnel`.
+- **Without Docker:** `npm install && npm run dev`. Set `DATA_DIR=./data` to get the server features.
+
+Demo assets you add yourself, since there are no real recordings in the repo:
+- `public/audio/seed/day47.webm` and `day93.webm`: the seed hashes them into those days' entries;
+- `public/backup/beat1-4.mp4`: the backup videos for keys 1–4.
 
 ## No-key mode vs key mode
 
-| Capability | No-key mode (default, free) | Key mode (optional) |
+Everything works with no keys. Each provider has a timeout and falls back on its own, and a pill on screen says which path is
+live (for example "cached" or "browser voice"). After one failure, the app stays on the fallback for the rest of the session.
+
+| Capability | No keys (default) | With keys | Fallback order |
+|---|---|---|---|
+| Speech-to-text | Chrome Web Speech (`hi-IN`) | Sarvam `saaras:v4`, codemix, clips ≤25 s (`SARVAM_API_KEY`) | Sarvam (4 s) → browser → tap keypad |
+| Hindi voice | Pre-rendered clips, then the browser's hi-IN voice | ElevenLabs with **a pinned `ELEVENLABS_VOICE_ID`** (we never auto-pick a voice), else Sarvam Bulbul | pre-rendered → ElevenLabs → Bulbul → browser (6 s total) |
+| Bengali voice | Pre-rendered clips, then the browser's bn voice | Sarvam Bulbul `bn-IN` | pre-rendered → Bulbul → browser |
+| Understanding | Rule-based extractor (`lib/extract.ts`) | OpenAI fills **only slots the rules left empty** and never changes a money value (`OPENAI_API_KEY`) | LLM (3 s) → rules |
+| Signing | Dev key generated in `DATA_DIR/keys` (QR shows a dev-key warning), or off with no `DATA_DIR` | `SIGNING_PRIVATE_KEY` from `node scripts/gen-keys.mjs` (public half committed in `lib/pubkeys.ts`) | — |
+
+**Paid routes are capped.** `/api/tts`, `/api/stt` and `/api/extract` accept at most 300 characters of text and 25 s of audio, and allow
+30 calls a minute per IP. Keys stay on the server.
+
+**Pre-render** the fixed lines once with your keys: `node --env-file=.env scripts/prerender-tts.mjs`. The demo runs with no network
+voice calls.
+
+**Endpoints.** `GET /api/health` returns `{ok, storage, providers, signing, demo}`. `GET /api/status` reports which keys are set.
+All the variables, all optional, are listed in [`.env.example`](.env.example). Set `SIGNER_PIN` before any real union use; unset, it is
+the demo PIN 4321.
+
+## Where data goes (honestly)
+
+| Data | Where it lives | Leaves the phone? |
 |---|---|---|
-| Speech-to-text | Browser Web Speech API (`hi-IN`, interim results) | Sarvam `saaras:v4` via `/api/stt` (`SARVAM_API_KEY`) |
-| Text-to-speech (Hindi voice) | `window.speechSynthesis` with a hi-IN voice | **ElevenLabs Hindi voice** (`ELEVENLABS_API_KEY`, model `eleven_flash_v2_5`) via `/api/tts`; Sarvam Bulbul `bulbul:v3` as second choice |
-| Extraction | Rule-based extractor (`lib/extract.ts`) | OpenAI JSON-schema extraction, temperature 0, via `/api/extract` (`OPENAI_API_KEY`, `OPENAI_MODEL`) |
+| Entries: dates, employers, sites, wages, co-workers | `localStorage` (`bolbahi.entries.v1`), hash-chained | **No.** |
+| The worker's voice notes | IndexedDB on the phone | **No.** Only their SHA-256 is hashed into the entry. |
+| Receipt requests | Server signs and appends to `notary.jsonl` if storage is on | Only a random device id, sequence number, hashes and the work date. **No names, no wages.** |
+| Work Record requests | Server recomputes counts from receipts it signed itself | Hashes, receipts, a masked name ("Su*** Ku***"), trade and state. No wages, no employer names. |
+| Union review queue | `records.jsonl` | The same as a Work Record request, plus the signer's name, union and reason. |
+| Saathi tokens | `saathi.jsonl`, for 24 h | The worker's **first name**, date, site and hashes, plus the signed yes or no. No phone numbers. |
+| Speech | Chrome's Web Speech API sends audio to **Google**. With keys, audio goes to **Sarvam** and text to **OpenAI** and **ElevenLabs**. | Yes, for that one request. The first-run consent says so. |
 
-Every paid call has a fallback. If a provider fails or has no key, the app silently uses the free path. A badge in the corner shows which mode
-is active, for example "Sarvam key not set — using browser voice". Keys live only on the server and are never sent to the browser.
-`GET /api/status` returns `{ "sarvam": bool, "openai": bool, "elevenlabs": bool }`.
+**Never stored on the server:** names together with wages, phone numbers, Aadhaar, language, origin or GPS. KaamBahi never sends
+WhatsApp messages, SMS or calls, and never contacts a contractor.
 
-**ElevenLabs Hindi voice.** Set `ELEVENLABS_API_KEY` and every spoken line (read-backs, questions, hisaab) uses ElevenLabs. The order is ElevenLabs, then Sarvam, then the browser voice. If `ELEVENLABS_VOICE_ID` is empty, the server picks a Hindi-capable voice from your account. To choose one yourself, add a Hindi voice to *My Voices* in the ElevenLabs Voice Library and paste its ID. Numbers are normalised to Hindi (`language_code: "hi"`), and repeated lines are cached in the browser to save credits. The Voice Library can't be used through the API on the free tier. ElevenLabs default voices expire on 31 Dec 2026, so pin your own voice for anything long-lived.
+## Trust model
 
-To use keys: `cp .env.example .env`, fill it in, then run `docker compose up --build`. Optional overrides: `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`, `SARVAM_STT_MODEL`, `SARVAM_TTS_MODEL`, `SARVAM_TTS_SPEAKER`.
+1. **Hash chain.** Every entry carries `hash = sha256(canonical(fields) + prev_hash + audio_sha256)`, using canonical JSON with integers only
+   and IST dates. Corrections are new entries (`supersedes_id`), so the history is append-only.
+2. **Server receipts.** After each save, the server signs `{device id, seq, entry_hash, prev_hash, audio_sha256, work_date, server_time}`
+   with ECDSA P-256 (IEEE-P1363, verifiable in WebCrypto). On every load the ledger re-checks the chain and the receipts.
+3. **Evidence bands.** A day is **same day** if signed by 11:00 IST the next morning, **late** if signed within 3 days, and
+   **backfilled** after that. **Only same-day and saathi-confirmed days count toward the 90.** Backfilled days are listed apart as
+   "बाद में लिखे — गिने नहीं गए".
+4. **Saathi.** A co-worker's yes is signed by the server. Mutual A↔B confirmations of the same day are marked and count for less.
+5. **Signer.** A registered union or NGO volunteer reviews the record and approves or rejects it with a reason. The record is re-signed
+   with that signer block, and `/v` shows the union's name.
+6. **Demo data** is signed with `demo:true` and stamped everywhere, so it can never pass as a real record.
+
+## Legal framing
+
+- **The Work Record is evidence, not a certificate.** It is the worker's own record for a registered union or employer to check and sign.
+  It is not issued by any government body and never imitates a government form.
+- **Welfare-board registration and yearly renewal:** Code on Social Security, 2020 (90 days of work in the preceding 12 months).
+- **Wage claims:** Code on Wages, 2019.
+
+  Both Labour Codes have been in force since **21 Nov 2025**.
+- **Minimum wage** comes from `config/states/DL.json`. The app shows a legal amount **only with its source and date**. Until someone checks
+  the notification and fills in `verified_on`, it says only "Yeh rate kam ho sakta hai — union se jaanch karwayein".
 
 ## Tests
 
 ```bash
-npm install
-npm test
+npm test        # vitest: 156 tests
+npm run build   # production build, no .env needed
 ```
 
-There are 52 Vitest tests covering:
+| Test file | What it covers |
+|---|---|
+| `numbers`, `extract`, `understanding` | Hindi, Hinglish and Bhojpuri numbers, slots, corrections and intents |
+| `ledger` | Hash chain, tampering, settlement, and the demo seed's exact figures |
+| `canonical`, `evidence` | Canonical JSON, receipts, bands, Work Record signing, `/v` VALID/INVALID, and the tamper diff |
+| `reconcile` | The contractor's claim and the comparison against the ledger |
+| `union` | Submissions, the signer PIN, and approve/reject routes |
+| `demo` | `/api/demo/seed` gating and the signed demo evidence |
+| `household` | Profiles, soft delete and restore codes, saathi tokens, answers and reciprocity |
+| `server`, `elevenlabs` | Env handling, rate limiting, the JSONL store, signing modes and the ElevenLabs request |
 
-- the Hindi number parser (`tests/numbers.test.ts`)
-- the extractor, corrections, yes/no and intents, sanity checks and fuzzy names (`tests/extract.test.ts`)
-- the ElevenLabs request shape and fallback (`tests/elevenlabs.test.ts`)
-- the hash chain and tamper detection, the pure-JS SHA-256 fallback, demo data, hisaab numbers and read-back phrasing (`tests/ledger.test.ts`)
+CI (`.github/workflows/ci.yml`) runs type checks, tests and a Docker smoke test with no `.env`.
 
 ## Architecture
 
 ```
- ┌───────────────────────── Browser (all worker data stays here) ─────────────────────────┐
- │                                                                                         │
- │  🎤 MicButton ──► lib/voice.ts ──► transcript ──► lib/extract.ts ──► Fields             │
- │   (AnalyserNode     │  Web Speech API (hi-IN)        │ numbers.ts (Hindi numbers)        │
- │    volume meter,    │  or /api/stt (Sarvam)          │ fuzzy names from past entries     │
- │    2 s silence)     │                                │ or /api/extract (LLM, optional)   │
- │                     ▼                                ▼                                   │
- │               lib/phrases.ts ◄── read-back ── missing-field Qs ── sanity check          │
- │               (every spoken line)   │                                                   │
- │                     │ speak()       ▼ haan / nahi / "700 nahi 750" / ✅ ❌               │
- │                     ▼                                                                   │
- │        speechSynthesis or /api/tts (ElevenLabs → Sarvam)        lib/ledger.ts ── SHA-256 hash chain ──►       │
- │                                           localStorage (bolbahi.entries.v1)             │
- │                                                │                                        │
- │                     lib/hisaab.ts ◄────────────┼────────────► /ledger (calendar)        │
- │                     weekly earned/received/owed│              /record (print)           │
- └────────────────────────────────────────────────┼────────────────────────────────────────┘
-                                                  │ optional, only if keys are set
-                         Next.js route handlers: /api/status · /api/stt · /api/tts · /api/extract
-                         (keys read from process.env at request time; never shipped to the client)
+Phone (all worker data)                                   Server (stateless signer + optional JSONL store)
+───────────────────────                                   ────────────────────────────────────────────────
+mic ─► voice.ts ─► extract.ts (+ optional /api/extract)    /api/receipt        sign {pid, seq, hashes, date, time}
+        │            │                                     /api/record/sign    recompute counts from own receipts, sign
+        ▼            ▼                                     /api/record/submit  union queue (records.jsonl)
+ phrases.ts ◄── read-back / questions                      /api/saathi[/answer] 24 h tokens, signed answers (saathi.jsonl)
+        │                                                  /api/tts /api/stt /api/extract  capped, rate-limited, timed out
+        ▼                                                  /api/health /api/status /api/demo/seed (localhost demo only)
+ ledger.ts ── canonical hash chain ── localStorage
+ audiostore.ts ── voice notes ── IndexedDB                 DATA_DIR/: notary.jsonl · records.jsonl · saathi.jsonl · keys/
+ profiles.ts · trash.ts · union.ts · reconcile.ts
 ```
 
-* **No database.** All data is in `localStorage`, so the app runs the same in Docker or on Vercel with no server state.
-* **Hash chain.** Each entry stores `prev_hash` and `hash = SHA-256(entry fields + prev_hash)`. The Work Record page re-verifies the whole chain.
-* **Settlement.** Advances and payments pay off the oldest unpaid day per employer (FIFO). That gives the ledger colours: green = paid, red = owed, orange = incomplete, grey = not logged.
-* **Config** is in `lib/config.ts`; the state minimum wage, with its source and dates, is in `config/states/DL.json`.
+- **Next.js 14 App Router, React 18, TypeScript and Tailwind.** No database and no ORM. The only extra runtime dependency is `qrcode`.
+- **Vercel** gives a stable origin for QR links. Without `DATA_DIR` it runs as `storage:"browser"`, and the server-only features hide themselves.
+- **Docker** (`node:22-alpine`) with a `/data` volume and an optional cloudflared tunnel is the full setup.
 
-## Error handling you can see
+---
 
-* Quiet, empty or low-confidence speech → "आवाज़ साफ़ नहीं आई…". After 2 failures the app switches to the tap keypad.
-* No Web Speech API (e.g. Firefox) → "इस ब्राउज़र में आवाज़ नहीं चलेगी — Chrome खोलिए", and the tap form is shown.
-* Mic permission denied → a Hindi message and tap mode.
-* 8 s of silence while waiting for haan/nahi → the app asks once more, then waits for the ✅ / ❌ buttons.
-* Settings → "सब मिटाओ" deletes everything after two confirmations (a button, then your PIN).
-
-## Roadmap
-
-* **WhatsApp voice-note intake.** Forward a voice note to a number and get the read-back as a reply.
-* **Missed-call IVR** for feature phones. Give a missed call, get a call back, speak your entry.
-* **Co-worker voice confirmations.** "Ramesh bhi tha" sends Ramesh a one-tap confirm, which makes the record stronger.
-* **UPI SMS matching.** Auto-match incoming UPI credit SMS to owed days.
-* **Worker-approved reminder calls** to employers about dues, only when the worker approves each one.
-* **Union group claims.** Pool hash-chained ledgers so a union can file a claim for many workers.
+*Built by voice with [Wispr Flow](https://wisprflow.ai).*
