@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import MicButton from "@/components/MicButton";
+import { UsersIcon, AbacusIcon, BookIcon, CheckIcon, CrossIcon, FlaskIcon, GearIcon, HandIcon, HandshakeIcon, ScrollIcon } from "@/components/Icons";
 import EntryCard from "@/components/EntryCard";
 import SlotChips from "@/components/SlotChips";
 import Hud, { type HudMetrics } from "@/components/Hud";
@@ -723,27 +724,33 @@ export default function Home() {
   const employers = [...new Set(live(entries).map((e) => e.employer_name).filter((n): n is string => !!n))].slice(-4);
   const micState = talk.listening ? "listening" : speaking ? "speaking" : busy && !buttons ? "busy" : "idle";
   const demoLink = (
-    <button type="button" onClick={onDemo} className="mx-auto block text-sm text-sky-800 underline">
-      {demoConfirm ? "पक्का? आपका डेटा डेमो से बदल जाएगा — फिर दबाएँ" : "🧪 Demo data load karo"}
+    <button type="button" onClick={onDemo} className="mx-auto flex items-center gap-2 text-sm text-sky-800 underline decoration-dotted underline-offset-4">
+      <FlaskIcon className="h-4 w-4" />{demoConfirm ? "पक्का? आपका डेटा डेमो से बदल जाएगा — फिर दबाएँ" : "Demo data load karo"}
     </button>
   );
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 p-4 pb-10">
       {worker?.demo && <DemoStamp corner />}
-      <header className="flex items-start justify-between gap-2">
-        <div>
-          <h1 className="text-3xl font-bold text-saffron">कामबही <span className="text-lg text-ink">KaamBahi</span></h1>
-          <p className="text-sm text-gray-600">आपकी आवाज़ ही आपकी पर्ची · your voice is your payslip</p>
-          <p className="text-xs text-gray-500">खाता नहीं — सबूत · Not a khata — a saboot.</p>
+      <header className="masthead space-y-3 pt-1">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h1 className="wordmark text-[2.6rem]">कामबही<span className="seal" aria-hidden>क</span></h1>
+            <p className="mt-1 font-serif text-[0.95rem] font-semibold text-sky-800">आपकी आवाज़ ही आपकी पर्ची</p>
+            <p className="text-xs tracking-wide text-gray-500">KaamBahi · your voice is your payslip</p>
+          </div>
+          <div className="flex flex-col items-end gap-2">
+            {worker && (
+              <button type="button" onClick={() => setSettings(settings === "closed" ? "open" : "closed")} aria-label="सेटिंग (settings)" className="grid h-11 w-11 place-items-center rounded-full border border-gray-200 bg-white text-sky-800 shadow-paper">
+                <GearIcon className="h-5 w-5" />
+              </button>
+            )}
+          </div>
         </div>
-        <div className="flex flex-col items-end gap-1">
+        <div className="ink-rule" aria-hidden />
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-serif text-xs italic text-gray-600">खाता नहीं — सबूत · Not a khata, a saboot.</p>
           <ProviderBadge status={providers} />
-          {worker && (
-            <button type="button" onClick={() => setSettings(settings === "closed" ? "open" : "closed")} aria-label="सेटिंग (settings)" className="text-2xl">
-              ⚙️
-            </button>
-          )}
         </div>
       </header>
 
@@ -862,9 +869,9 @@ export default function Home() {
           )}
 
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xl">🙏 नमस्ते, <b>{worker.name}</b></p>
+            <p className="font-serif text-xl text-gray-600">नमस्ते, <b className="text-ink">{worker.name}</b></p>
             {loadProfiles().length > 0 && (
-              <button type="button" onClick={() => setSwitcher({ target: null, pin: "" })} className="rounded-full bg-orange-100 px-3 py-1 text-sm font-semibold">👥 खाता बदलें</button>
+              <button type="button" onClick={() => setSwitcher({ target: null, pin: "" })} className="rounded-full bg-orange-100 px-3 py-1 text-sm font-semibold"><UsersIcon className="mr-1 inline h-4 w-4" />खाता बदलें</button>
             )}
           </div>
 
@@ -912,13 +919,13 @@ export default function Home() {
             <MicButton state={micState} level={talk.level} onPressStart={talk.pressStart} onPressEnd={talk.pressEnd} tapToggle={tapToggle} />
           )}
 
-          <section aria-live="polite" className="min-h-[4.5rem] space-y-1 rounded-2xl bg-white p-3 shadow-inner">
-            <p className="text-lg">🗣 {talk.interim || <span className="text-gray-400">{P.speakNow.hi}</span>}</p>
+          <section aria-live="polite" className="min-h-[5rem] space-y-1 rounded-2xl border border-gray-200 bg-white p-4 shadow-paper">
+            <p className="font-serif text-xl leading-snug text-ink">{talk.interim || <span className="text-gray-400">{P.speakNow.hi}</span>}</p>
             {caption && (
-              <>
-                <p className="text-base font-semibold text-sky-900">🔊 {caption.hi}</p>
+              <div className="mt-1 border-l-[3px] border-saffron pl-3">
+                <p className="font-serif text-base font-semibold text-sky-800">{caption.hi}</p>
                 <p className="text-sm text-gray-500">{caption.en}</p>
-              </>
+              </div>
             )}
           </section>
 
@@ -930,8 +937,8 @@ export default function Home() {
               {buttons === "confirm" && (
                 <div className="space-y-2">
                   <div className="flex gap-3">
-                    <button type="button" onClick={() => push({ kind: "button", v: "no" })} aria-label="नहीं, गलत है (No)" className="flex-1 rounded-3xl bg-red-500 py-5 text-4xl text-white shadow">❌</button>
-                    <button type="button" onClick={() => push({ kind: "button", v: "yes" })} aria-label="हाँ, सही है (Yes)" className="flex-[2] rounded-3xl bg-leaf py-5 text-4xl text-white shadow">✅</button>
+                    <button type="button" onClick={() => push({ kind: "button", v: "no" })} aria-label="नहीं, गलत है (No)" className="tile grid flex-1 place-items-center bg-red-600 !py-5 !text-white"><CrossIcon className="h-9 w-9" /></button>
+                    <button type="button" onClick={() => push({ kind: "button", v: "yes" })} aria-label="हाँ, सही है (Yes)" className="tile tile-leaf grid flex-[2] place-items-center !py-5"><CheckIcon className="h-10 w-10" /></button>
                   </div>
                   <button type="button" onClick={() => push({ kind: "button", v: "cancel" })} className="text-sm text-gray-600 underline">🗑 छोड़ो (discard)</button>
                 </div>
@@ -1025,38 +1032,40 @@ export default function Home() {
             </section>
           )}
 
-          <section className="rounded-3xl bg-white p-4 shadow">
-            <p className="mb-1 text-sm text-gray-500">📅 आज (Today)</p>
+          <section className="rounded-3xl bg-white p-4">
+            <p className="mb-1 text-xs uppercase tracking-widest text-gray-500">आज · Today</p>
             {todayEntries.length ? (
               todayEntries.map((e) => (
                 <p key={e.id} className="text-lg font-semibold">
-                  {e.status === "complete" ? "🟢" : "🟠"} {e.employer_name ?? "—"} · {e.day_fraction === 0.5 ? "आधा दिन" : `${e.hours ?? "?"} घंटे`} · ₹{e.agreed_rate_inr ?? "?"}
+                  <span className={`mr-2 inline-block h-2.5 w-2.5 rounded-full ${e.status === "complete" ? "bg-green-600" : "bg-amber-400"}`} />{e.employer_name ?? "—"} · {e.day_fraction === 0.5 ? "आधा दिन" : `${e.hours ?? "?"} घंटे`} · ₹{e.agreed_rate_inr ?? "?"}
                 </p>
               ))
             ) : (
-              <p className="text-lg">⚪ आज का काम अभी दर्ज नहीं — 🎤 दबाकर बोलिए</p>
+              <p className="font-serif text-lg text-gray-600"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full border border-dashed border-gray-400" />आज का काम अभी दर्ज नहीं. ऊपर दबाकर बोलिए।</p>
             )}
           </section>
 
           <div className="grid grid-cols-2 gap-3">
-            <button type="button" disabled={busy} onClick={() => void runFlowFor({ intent: "HISAAB" })}
-              className="rounded-3xl bg-sky-600 py-6 text-xl font-bold text-white shadow-lg disabled:opacity-50">
-              <span className="block text-4xl" aria-hidden>🧮</span>हिसाब सुनाओ
+            <button type="button" disabled={busy} onClick={() => void runFlowFor({ intent: "HISAAB" })} className="tile tile-ink">
+              <AbacusIcon className="mb-3 h-8 w-8 opacity-90" />
+              <span className="block font-serif text-xl font-bold leading-tight">हिसाब सुनाओ</span>
+              <span className="text-xs opacity-70">hear the week</span>
             </button>
-            <button type="button" disabled={busy} onClick={() => void runFlowFor({ intent: "GET_RECORD" })}
-              className="rounded-3xl bg-emerald-600 py-6 text-xl font-bold text-white shadow-lg disabled:opacity-50">
-              <span className="block text-4xl" aria-hidden>📜</span>मेरा सबूत
+            <button type="button" disabled={busy} onClick={() => void runFlowFor({ intent: "GET_RECORD" })} className="tile tile-leaf">
+              <ScrollIcon className="mb-3 h-8 w-8 opacity-90" />
+              <span className="block font-serif text-xl font-bold leading-tight">मेरा सबूत</span>
+              <span className="text-xs opacity-70">my work record</span>
             </button>
-            <button type="button" disabled={busy} onClick={() => void runFlowFor({ intent: "RECONCILE" })}
-              className="col-span-2 rounded-3xl bg-amber-600 py-4 text-xl font-bold text-white shadow-lg disabled:opacity-50">
-              🤝 हिसाब मिलाओ <span className="text-sm font-normal">(settle up)</span>
+            <button type="button" disabled={busy} onClick={() => void runFlowFor({ intent: "RECONCILE" })} className="tile tile-turmeric col-span-2 flex items-center gap-3 !py-4">
+              <HandshakeIcon className="h-8 w-8" />
+              <span><span className="block font-serif text-xl font-bold leading-tight">हिसाब मिलाओ</span><span className="text-xs opacity-80">settle up with the contractor</span></span>
             </button>
           </div>
 
           <div className="flex items-center justify-between">
-            <Link href="/ledger" className="rounded-2xl bg-white px-4 py-3 font-semibold shadow">📒 खाता (Ledger)</Link>
+            <Link href="/ledger" className="chip-link"><BookIcon className="h-5 w-5" />खाता <span className="text-xs font-normal text-gray-500">Ledger</span></Link>
             {!tap.open && !draft && (
-              <button type="button" onClick={() => openTap(null)} className="rounded-2xl bg-white px-4 py-3 font-semibold shadow">✋ बटन से भरें</button>
+              <button type="button" onClick={() => openTap(null)} className="chip-link"><HandIcon className="h-5 w-5" />बटन से भरें</button>
             )}
           </div>
           {demoLink}

@@ -22,20 +22,21 @@ export function useProviders(): Providers {
   return status;
 }
 
-const on = "bg-green-100 text-green-800";
-const off = "bg-gray-100 text-gray-600";
-
+function Dot({ ok, label, title }: { ok: boolean; label: string; title: string }) {
+  return (
+    <span title={title} aria-label={title} className="flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-gray-600">
+      <span className={`h-1.5 w-1.5 rounded-full ${ok ? "bg-green-600 shadow-[0_0_6px_#2f6b4f]" : "bg-amber-400"}`} />
+      {label}
+    </span>
+  );
+}
 export default function ProviderBadge({ status }: { status: Providers }) {
   const voice = status.elevenlabs ? "🔊 ElevenLabs Hindi voice" : status.sarvam ? "🔊 Sarvam voice" : "Voice key not set — using browser voice";
   return (
-    <div className="flex flex-col items-end gap-1 text-[10px] leading-tight">
-      <span className={`rounded-full px-2 py-0.5 ${serverVoice(status) ? on : off}`}>{voice}</span>
-      <span className={`rounded-full px-2 py-0.5 ${status.sarvam ? on : off}`}>
-        {status.sarvam ? "🎙 Sarvam speech-to-text" : "Sarvam key not set — using browser speech-to-text"}
-      </span>
-      <span className={`rounded-full px-2 py-0.5 ${status.openai ? on : off}`}>
-        {status.openai ? "🧠 LLM extraction" : "OpenAI key not set — using rule-based extractor"}
-      </span>
+    <div className="flex gap-1">
+      <Dot ok={serverVoice(status)} label={serverVoice(status) ? "voice" : "browser voice"} title={voice} />
+      <Dot ok={status.sarvam} label={status.sarvam ? "Sarvam" : "browser STT"} title={status.sarvam ? "Sarvam speech-to-text" : "Sarvam key not set — using browser speech-to-text"} />
+      <Dot ok={status.openai} label={status.openai ? "LLM" : "rules"} title={status.openai ? "LLM extraction" : "OpenAI key not set — using rule-based extractor"} />
     </div>
   );
 }

@@ -53,24 +53,24 @@ export default function LedgerPage() {
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 p-4 pb-10">
       {loadWorker()?.demo && <DemoStamp corner />}
       <header className="flex items-center justify-between">
-        <Link href="/" className="rounded-full bg-white px-4 py-2 text-lg shadow" aria-label="वापस (back)">‹ 🏠</Link>
-        <h1 className="text-center text-2xl font-bold">
-          📒 खाता (Ledger)
-          {activeProfileId() !== "p1" && <span className="block text-sm font-semibold text-gray-600">👤 {loadProfiles().find((p) => p.id === activeProfileId())?.name}</span>}
+        <Link href="/" className="chip-link !px-4 !py-2" aria-label="वापस (back)">‹ <span className="text-sm">घर</span></Link>
+        <h1 className="text-center font-serif text-2xl font-extrabold text-ink">
+          खाता <span className="text-base font-semibold text-gray-500">Ledger</span>
+          {activeProfileId() !== "p1" && <span className="block text-sm font-semibold text-gray-600">{loadProfiles().find((p) => p.id === activeProfileId())?.name}</span>}
         </h1>
         <span className="w-12" />
       </header>
 
       <section className="grid grid-cols-2 gap-2 text-center">
         {[
-          ["📅 दिन", String(t.days), ""],
-          ["💰 कमाई", `₹${formatINR(t.earned)}`, ""],
-          ["✅ मिला", `₹${formatINR(t.received)}`, "text-green-700"],
-          ["⏳ बाकी", `₹${formatINR(t.owed)}`, "text-red-600"],
+          ["दिन · days", String(t.days), ""],
+          ["कमाई · earned", `₹${formatINR(t.earned)}`, ""],
+          ["मिला · received", `₹${formatINR(t.received)}`, "text-green-700"],
+          ["बाकी · owed", `₹${formatINR(t.owed)}`, "text-red-600"],
         ].map(([label, value, color]) => (
           <div key={label} className="rounded-2xl bg-white p-3 shadow">
-            <p className="text-xs text-gray-500">{label}</p>
-            <p className={`text-2xl font-bold ${color}`}>{value}</p>
+            <p className="text-[0.7rem] uppercase tracking-wider text-gray-500">{label}</p>
+            <p className={`font-serif text-3xl font-extrabold ${color}`}>{value}</p>
           </div>
         ))}
       </section>
@@ -90,8 +90,8 @@ export default function LedgerPage() {
             e.kind === "vaada" || e.kind === "note" ? (
               <div key={e.id} className="space-y-1 rounded-3xl bg-amber-50 p-4 shadow">
                 <BandBadge entry={e} />
-                <p className="text-lg font-semibold">📝 {e.note}</p>
-                <p className="break-all font-mono text-xs text-gray-600">🔗 {e.hash.slice(0, 16)}…</p>
+                <p className="text-lg font-semibold">{e.note}</p>
+                <p className="break-all font-mono text-xs text-gray-600">hash {e.hash.slice(0, 16)}…</p>
               </div>
             ) : (
             <EntryCard
@@ -105,12 +105,12 @@ export default function LedgerPage() {
             />
           ))
         ) : (
-          <p className="rounded-2xl bg-white p-4 text-center text-gray-500 shadow">⚪ {selected} — कुछ दर्ज नहीं</p>
+          <p className="rounded-2xl bg-white p-4 text-center text-gray-500 shadow">{selected} — कुछ दर्ज नहीं</p>
         ))}
 
       {!entries.length && (
         <p className="text-center text-gray-600">
-          अभी कोई एंट्री नहीं। <Link href="/" className="text-sky-800 underline">🎤 बोलकर जोड़िए</Link>
+          अभी कोई एंट्री नहीं। <Link href="/" className="text-sky-800 underline">बोलकर जोड़िए</Link>
         </p>
       )}
     </main>
