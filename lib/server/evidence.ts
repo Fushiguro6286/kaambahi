@@ -4,6 +4,14 @@ import { bandOf, summarizeDays, type DayEvidence } from "../bands";
 import { DATE, HEX64, PID, verifyBytes, type DevPub, type ReceiptPayload, type RecordPayload, type SaathiPayload, type SignerBlock } from "../signed";
 import { PUBKEYS } from "../pubkeys";
 import { currentKeyId, currentPublicKey, devPublicKey, signPayload, trustsKey } from "./sign";
+import { env } from "../env";
+
+export const DEMO_SIGNER_PIN = "4321";
+
+/** A signer block is accepted only with the signer PIN (SIGNER_PIN, or the demo PIN when unset). */
+export function signerPinOk(pin: unknown): boolean {
+  return typeof pin === "string" && pin === (env("SIGNER_PIN") ?? DEMO_SIGNER_PIN);
+}
 
 export interface ReceiptIn {
   worker_pid: string;

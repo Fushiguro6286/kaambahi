@@ -13,7 +13,7 @@ import { flushPending } from "@/lib/receipts";
 import { localSummary, maskName, RECORD_WATERMARK, recordRequest, recordRows, recordSpeech } from "@/lib/record";
 import type { RecordPayload } from "@/lib/signed";
 import { speakClips } from "@/lib/voice";
-import { loadApproved, type StoredRecord } from "@/lib/union";
+import { fetchDecision, loadApproved, loadQueue, saveApproved, saveSubmission, submitForReview, type StoredRecord, type Submission } from "@/lib/union";
 
 const fmt = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "—");
 
@@ -25,6 +25,7 @@ export default function RecordPage() {
   const [signed, setSigned] = useState<StoredRecord | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [signError, setSignError] = useState<string | null>(null);
+  const [sent, setSent] = useState<Submission | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -40,6 +41,18 @@ export default function RecordPage() {
       const head = all.length ? all[all.length - 1].hash : "";
       const approved = loadApproved().find((r) => r.payload.chain_head === head);
       if (approved) return setSigned(approved);
+      // sent for a union check from this phone: pick up a decision made on another device
+      const pending = loadQueue().find((s) => s.status === "pending" && s.request.chain_head === head);
+      if (pending) {
+        setSent(pending);
+        const decided = await fetchDecision(pending.id);
+        if (decided?.payload.signer) {
+          saveApproved(decided);
+          saveSubmission({ ...pending, status: decided.payload.signer.decision });
+          setSent(null);
+          return setSigned(decided);
+        }
+      }
       try {
         const res = await fetch("/api/record/sign", {
           method: "POST",
@@ -96,10 +109,25 @@ export default function RecordPage() {
         <Link href="/" className="rounded-full bg-orange-100 px-4 py-2 text-lg" aria-label="वापस (back)">‹ 🏠</Link>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={speakRecord} className="rounded-2xl bg-sky-600 px-4 py-3 text-lg font-bold text-white shadow">🔊 रिकॉर्ड सुनाओ</button>
+          {!p?.signer && worker && (
+            <button
+              type="button"
+              disabled={!!sent}
+              onClick={() => void submitForReview(worker, entries).then(setSent)}
+              className="rounded-2xl bg-orange-500 px-4 py-3 text-lg font-bold text-white shadow disabled:opacity-60"
+            >
+              🪪 {sent ? "यूनियन को भेजा" : "यूनियन को भेजें"}
+            </button>
+          )}
           <button type="button" onClick={() => window.print()} className="rounded-2xl bg-emerald-600 px-4 py-3 text-lg font-bold text-white shadow">🖨 Print / PDF</button>
         </div>
       </div>
 
+      {sent && !p?.signer && (
+        <p className="mb-3 rounded-xl bg-orange-100 p-3 font-semibold text-orange-900 print:hidden">
+          🪪 यूनियन जाँच बाकी (waiting for a union check) · <Link href="/union/review" className="underline">यूनियन साथी: यहाँ जाँचें</Link>
+        </p>
+      )}
       {tampered.size > 0 && (
         <p className="mb-3 rounded-xl bg-red-100 p-3 font-bold text-red-800" role="alert">
           ⚠️ {tampered.size} एंट्री बदली गई हैं — वे इस रिकॉर्ड में नहीं गिनी गईं। ({tampered.size} altered entries are left out.)

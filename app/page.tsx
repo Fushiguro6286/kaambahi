@@ -56,6 +56,7 @@ import DemoStamp from "@/components/DemoStamp";
 import { flushPending, requestReceipt } from "@/lib/receipts";
 import { loadDemo } from "@/lib/seed";
 import { bandWords, compareClaim, extractClaim, vaadaNote, type Comparison } from "@/lib/reconcile";
+import { submitForReview } from "@/lib/union";
 
 type Input =
   | { kind: "voice"; r: TurnResult; slot: Slot | null; auto: boolean }
@@ -514,7 +515,10 @@ export default function Home() {
         setButtons("union");
         const { text: t, button } = await askAndHear(P.showUnion);
         setButtons(null);
-        if ((button?.v ?? classifyAnswer(t)) === "yes") router.push("/record");
+        if ((button?.v ?? classifyAnswer(t)) === "yes" && workerRef.current) {
+          await submitForReview(workerRef.current, entriesRef.current);
+          router.push("/union/review");
+        }
       }
       return;
     }
