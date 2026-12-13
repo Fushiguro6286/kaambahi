@@ -1,4 +1,6 @@
 "use client";
+import { useRef } from "react";
+import { HourglassIcon, MicIcon, SpeakerIcon } from "@/components/Icons";
 
 export type MicState = "idle" | "listening" | "busy" | "speaking";
 
@@ -12,30 +14,62 @@ interface Props {
   disabled?: boolean;
 }
 
-/** Hold to talk, like a WhatsApp voice note. Pressing while KaamBahi speaks interrupts it. */
+const BARS = 36;
+// Fixed per-bar sensitivity so the ring of bars looks organic instead of moving as one block.
+const K = Array.from({ length: BARS }, (_, i) => 0.55 + 0.45 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6)));
+
+/**
+ * Hold to talk, like a WhatsApp voice note. Pressing while KaamBahi speaks interrupts it.
+ * A glass orb in CSS 3D: it tilts toward the pointer, sinks when pressed, its rings spin faster while listening,
+ * and a ring of bars follows the live volume.
+ */
 export default function MicButton({ state, level, onPressStart, onPressEnd, tapToggle, size = "lg", disabled }: Props) {
-  const dim = size === "lg" ? "h-44 w-44 text-7xl" : "h-24 w-24 text-4xl";
+  const scene = useRef<HTMLDivElement>(null);
   const listening = state === "listening";
   const label = listening
     ? tapToggle ? "रोकने के लिए दबाएँ (Tap to stop)" : "छोड़िए तो रुकेगा (Release to stop)"
     : state === "speaking"
       ? "बीच में बोलने के लिए दबाइए (Press to interrupt)"
       : tapToggle ? "बोलने के लिए दबाएँ (Tap to speak)" : "दबाकर रखिए और बोलिए (Hold to talk)";
+
+  // Tilt toward the pointer without re-rendering React on every move.
+  function tilt(e: React.PointerEvent) {
+    const el = scene.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width - 0.5) * 2;
+    const y = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    el.style.setProperty("--ry", `${(x * 16).toFixed(1)}deg`);
+    el.style.setProperty("--rx", `${(-y * 16).toFixed(1)}deg`);
+  }
+  function untilt() {
+    scene.current?.style.setProperty("--rx", "0deg");
+    scene.current?.style.setProperty("--ry", "0deg");
+  }
+
   return (
-    <div className="relative flex flex-col items-center gap-3">
-      <div className="relative flex items-center justify-center">
-        {listening && (
-          <span
-            aria-hidden
-            className="absolute rounded-full bg-red-400/40 transition-transform duration-75"
-            style={{ inset: 0, transform: `scale(${1 + Math.min(level, 1) * 0.6})` }}
-          />
-        )}
+    <div className="relative flex flex-col items-center gap-1">
+      <div
+        ref={scene}
+        className="orb-scene"
+        data-state={state}
+        data-size={size}
+        style={{ ["--lvl" as string]: Math.min(level, 1).toFixed(3) }}
+        onPointerMove={tilt}
+        onPointerLeave={untilt}
+      >
+        <div className="orb-floor" aria-hidden />
+        <div className="orb-glow" aria-hidden />
+        <div className="orb-bars" role="meter" aria-label="आवाज़ (volume)" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>
+          {K.map((k, i) => <b key={i} style={{ ["--i" as string]: i, ["--k" as string]: k }} />)}
+        </div>
+        <span className="orb-wave" aria-hidden /><span className="orb-wave w2" aria-hidden /><span className="orb-wave w3" aria-hidden />
         <button
           type="button"
           disabled={disabled}
           aria-label={label}
           aria-pressed={listening}
+          className="orb-btn"
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             e.preventDefault();
@@ -55,19 +89,18 @@ export default function MicButton({ state, level, onPressStart, onPressEnd, tapT
             }
           }}
           style={{ touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}
-          className={`relative ${dim} select-none rounded-full shadow-xl ring-8 transition-colors focus:outline-none focus-visible:ring-sky-400 disabled:opacity-50 ${
-            listening ? "bg-red-600 ring-red-200" : state === "busy" ? "bg-amber-500 ring-amber-200" : state === "speaking" ? "bg-sky-600 ring-sky-200" : "bg-saffron ring-orange-200 active:scale-95"
-          }`}
         >
-          <span aria-hidden>{listening ? "🎙" : state === "busy" ? "⏳" : state === "speaking" ? "🔊" : "🎤"}</span>
+          <span className="orb-ring r2" aria-hidden><i /></span>
+          <span className="orb-ring r1" aria-hidden><i /></span>
+          <span className="orb-body" aria-hidden>
+            <span className="orb-icon">
+              {state === "busy" ? <HourglassIcon /> : state === "speaking" ? <SpeakerIcon /> : <MicIcon />}
+            </span>
+          </span>
+          <span className="orb-ring r3" aria-hidden><i /></span>
         </button>
       </div>
-      {listening && (
-        <div className="flex h-3 w-44 overflow-hidden rounded-full bg-gray-200" role="meter" aria-label="आवाज़ (volume)" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>
-          <div className={`h-full transition-[width] duration-75 ${level < 0.15 ? "bg-amber-400" : "bg-green-500"}`} style={{ width: `${Math.round(level * 100)}%` }} />
-        </div>
-      )}
-      <p className="text-center text-sm text-gray-600">{label}</p>
+      <p className="-mt-3 text-center font-serif text-sm font-semibold tracking-wide text-gray-600">{label}</p>
     </div>
   );
 }

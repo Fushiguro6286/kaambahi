@@ -1,4 +1,5 @@
 "use client";
+import { ArrowIcon, CrossIcon } from "@/components/Icons";
 
 import { useState } from "react";
 import TapKeypad from "./TapKeypad";
@@ -33,7 +34,7 @@ export default function TapEntry({ initial, employers, onSubmit, onCancel }: Pro
 
   return (
     <div className="space-y-3 rounded-3xl bg-orange-50 p-4 shadow-inner">
-      <p className="text-center font-bold">✋ बटन से भरिए (Tap mode)</p>
+      <p className="text-center font-bold">बटन से भरिए (Tap mode)</p>
       <div className="flex justify-center gap-2">
         {[0, 1, 2].map((n) => (
           <button
@@ -42,7 +43,7 @@ export default function TapEntry({ initial, employers, onSubmit, onCancel }: Pro
             onClick={() => setDate(daysAgo(n))}
             className={`rounded-full px-4 py-2 font-semibold ${date === daysAgo(n) ? "bg-saffron text-white" : "bg-white"}`}
           >
-            📅 {["आज", "कल", "परसों"][n]}
+            {["आज", "कल", "परसों"][n]}
           </button>
         ))}
       </div>
@@ -54,13 +55,13 @@ export default function TapEntry({ initial, employers, onSubmit, onCancel }: Pro
             onClick={() => setEmployer(e)}
             className={`rounded-full px-4 py-2 font-semibold ${employer === e ? "bg-saffron text-white" : "bg-white"}`}
           >
-            👤 {e}
+            {e}
           </button>
         ))}
         <input
           value={employer}
           onChange={(e) => setEmployer(e.target.value)}
-          placeholder="👤 मालिक का नाम"
+          placeholder="मालिक का नाम"
           aria-label="मालिक का नाम (employer name)"
           className="w-40 rounded-full border px-3 py-2"
         />
@@ -88,7 +89,8 @@ export default function TapEntry({ initial, employers, onSubmit, onCancel }: Pro
       <div className="flex gap-2">
         {onCancel && (
           <button type="button" onClick={onCancel} aria-label="रद्द (cancel)" className="flex-1 rounded-2xl bg-white py-4 text-xl">
-            ✖
+            <CrossIcon className="mx-auto h-6 w-6" />
+            
           </button>
         )}
         <button
@@ -107,7 +109,7 @@ export default function TapEntry({ initial, employers, onSubmit, onCancel }: Pro
           }
           className="flex-[2] rounded-2xl bg-leaf py-4 text-xl font-bold text-white"
         >
-          ✔ आगे (Next)
+          आगे (Next) <ArrowIcon className="ml-1 inline h-5 w-5" />
         </button>
       </div>
     </div>

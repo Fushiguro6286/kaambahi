@@ -1,4 +1,5 @@
 "use client";
+import { ArrowIcon, CheckIcon } from "@/components/Icons";
 
 import { useRef, useState } from "react";
 import MicButton from "./MicButton";
@@ -75,23 +76,42 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
     onDone(w);
   };
 
-  const big = "w-full rounded-2xl bg-leaf py-4 text-2xl font-bold text-white disabled:opacity-40";
+  const big = "tile tile-leaf w-full !rounded-2xl !py-4 text-center font-serif text-2xl font-extrabold disabled:opacity-40";
 
   return (
     <div className="space-y-5 py-6">
-      {caption && <p className="rounded-2xl bg-white p-3 text-center text-xl font-semibold shadow" aria-live="polite">🔊 {caption}</p>}
+      {caption && <p className="rounded-2xl bg-white p-3 text-center text-xl font-semibold shadow" aria-live="polite">{caption}</p>}
 
       {step === "start" && (
+        <div className="space-y-5">
+          <div className="relative overflow-hidden rounded-3xl bg-white p-5">
+            <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-saffron/10" aria-hidden />
+            <p className="font-serif text-2xl font-extrabold leading-snug text-ink">एक वाक्य रोज़ बोलिए,<br />सबूत अपने आप बनेगा।</p>
+            <p className="mt-1 text-sm text-gray-600">Speak one sentence a day. The proof builds itself.</p>
+            <ol className="mt-4 space-y-3">
+              {[
+                ["१", "बोलिए", "Speak your day in Hindi"],
+                ["२", "सुनिए", "It reads it back, you correct it"],
+                ["३", "सबूत", "A signed record a union can check"],
+              ].map(([n, hi, en]) => (
+                <li key={n} className="flex items-center gap-3 border-b border-dashed border-gray-300 pb-2 last:border-0">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-800 font-serif text-lg font-extrabold text-white shadow-[0_3px_0_rgba(0,0,0,.25)]">{n}</span>
+                  <span><span className="block font-serif text-lg font-bold leading-tight text-ink">{hi}</span><span className="text-xs text-gray-500">{en}</span></span>
+                </li>
+              ))}
+            </ol>
+          </div>
         <button
           type="button"
           onClick={() => {
             setStep("consent");
             void speakClips(CONSENT.map((l) => ({ text: l.hi })), { server: serverTTS });
           }}
-          className="w-full rounded-3xl bg-saffron py-8 text-3xl font-bold text-white shadow-lg"
+          className="tile w-full !rounded-3xl bg-saffron !py-7 text-center font-serif text-3xl font-extrabold" style={{ background: "linear-gradient(155deg,#ee5a3f,#c8321e 60%,#8f2213)" }}
         >
-          ▶ शुरू करें (Start)
+          शुरू करें <span className="text-xl font-normal opacity-80">(Start)</span> <ArrowIcon className="ml-2 inline h-7 w-7" />
         </button>
+        </div>
       )}
 
       {step === "consent" && (
@@ -115,7 +135,7 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
             }}
             className={big}
           >
-            ✅ ठीक है, आगे (I agree)
+            <CheckIcon className="mr-2 inline h-6 w-6" />ठीक है, आगे (I agree)
           </button>
         </div>
       )}
@@ -123,16 +143,16 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
       {step === "name" && (
         <div className="space-y-4">
           <MicButton size="md" state={talk.listening ? "listening" : "idle"} level={talk.level} onPressStart={talk.pressStart} onPressEnd={talk.pressEnd} />
-          {talk.interim && <p className="text-center text-gray-600">🗣 {talk.interim}</p>}
+          {talk.interim && <p className="text-center text-gray-600">{talk.interim}</p>}
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="👤 नाम (Name)"
+            placeholder="नाम (Name)"
             aria-label="नाम (name)"
             className="w-full rounded-2xl border-2 p-4 text-2xl"
           />
           <button type="button" disabled={!name.trim()} onClick={goTrade} className={big}>
-            ✔ आगे
+            आगे <ArrowIcon className="ml-1 inline h-5 w-5" />
           </button>
         </div>
       )}
@@ -155,21 +175,21 @@ export default function Onboarding({ useSarvam, serverTTS, onDone }: { useSarvam
           <input
             value={trade}
             onChange={(e) => setTrade(e.target.value)}
-            placeholder="🔨 काम (Trade)"
+            placeholder="काम (Trade)"
             aria-label="काम (trade)"
             className="w-full rounded-2xl border-2 p-4 text-xl"
           />
           <button type="button" disabled={!trade.trim()} onClick={goPin} className={big}>
-            ✔ आगे
+            आगे <ArrowIcon className="ml-1 inline h-5 w-5" />
           </button>
         </div>
       )}
 
       {step === "pin" && (
         <div className="space-y-4">
-          <TapKeypad value={pin} onChange={setPin} maxLength={4} mask label="🔒 4 अंक का पिन (4-digit PIN)" />
+          <TapKeypad value={pin} onChange={setPin} maxLength={4} mask label="4 अंक का पिन (4-digit PIN)" />
           <button type="button" disabled={pin.length !== 4} onClick={finish} className={big}>
-            ✔ पूरा
+            <CheckIcon className="mr-2 inline h-6 w-6" />पूरा
           </button>
         </div>
       )}

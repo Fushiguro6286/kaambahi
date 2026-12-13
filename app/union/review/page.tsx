@@ -1,4 +1,5 @@
 "use client";
+import { SpeakerIcon } from "@/components/Icons";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -110,8 +111,8 @@ export default function UnionReviewPage() {
     <main className="mx-auto min-h-screen max-w-2xl bg-orange-50 p-4">
       {queue.some((s) => s.request.demo) && <DemoStamp corner />}
       <div className="mb-3 flex items-center justify-between">
-        <Link href="/" className="rounded-full bg-orange-100 px-4 py-2 text-lg" aria-label="वापस (back)">‹ 🏠</Link>
-        <h1 className="text-xl font-bold">🪪 यूनियन जाँच · Union review</h1>
+        <Link href="/" className="rounded-full bg-orange-100 px-4 py-2 text-lg" aria-label="वापस (back)">‹ <span className="text-sm">घर</span></Link>
+        <h1 className="font-serif text-2xl font-extrabold text-ink">यूनियन जाँच · Union review</h1>
       </div>
       <p className="mb-4 rounded-xl bg-white p-3 text-xs text-gray-700">{RECORD_WATERMARK.en}</p>
 
@@ -211,7 +212,7 @@ export default function UnionReviewPage() {
                           </button>
                         ))}
                         {s.source === "device" && s.voice_ids.length === 0 && <p className="text-sm text-gray-600">इस फ़ोन पर कोई आवाज़ नहीं। (No voice notes on this phone.)</p>}
-                        <button type="button" onClick={speakRecord} className="rounded-xl bg-sky-600 px-3 py-2 font-bold text-white">🔊 रिकॉर्ड सुनाओ</button>
+                        <button type="button" onClick={speakRecord} className="rounded-xl bg-sky-600 px-3 py-2 font-bold text-white"><SpeakerIcon className="mr-1 inline h-4 w-4" />रिकॉर्ड सुनाओ</button>
                       </div>
 
                       {s.status === "pending" && (

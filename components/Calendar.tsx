@@ -4,10 +4,10 @@ import type { DayStatus } from "@/lib/ledger";
 import { isoDate } from "@/lib/extract";
 
 const COLORS: Record<DayStatus, string> = {
-  paid: "bg-green-500 text-white",
-  owed: "bg-red-500 text-white",
-  incomplete: "bg-orange-400 text-white",
-  none: "bg-gray-100 text-gray-500",
+  paid: "day-paid",
+  owed: "day-owed",
+  incomplete: "day-incomplete",
+  none: "day-none",
 };
 const WEEKDAYS = ["सो", "मं", "बु", "गु", "शु", "श", "र"]; // Monday first
 const MONTHS = ["जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
@@ -30,11 +30,11 @@ export default function Calendar({ month, statuses, tampered, selected, onSelect
   const cells: (string | null)[] = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => isoDate(new Date(y, m, i + 1)))];
 
   return (
-    <div className="rounded-3xl bg-white p-3 shadow">
+    <div className="rounded-3xl bg-white p-4">
       <div className="mb-2 flex items-center justify-between">
-        <button type="button" onClick={() => onMonthChange(-1)} className="h-12 w-12 rounded-full bg-gray-100 text-2xl" aria-label="पिछला महीना (previous month)">‹</button>
-        <p className="text-lg font-bold">{MONTHS[m]} {y}</p>
-        <button type="button" onClick={() => onMonthChange(1)} className="h-12 w-12 rounded-full bg-gray-100 text-2xl" aria-label="अगला महीना (next month)">›</button>
+        <button type="button" onClick={() => onMonthChange(-1)} className="grid h-11 w-11 place-items-center rounded-full border border-gray-200 bg-gray-50 text-2xl text-sky-800" aria-label="पिछला महीना (previous month)">‹</button>
+        <p className="font-serif text-xl font-bold text-ink">{MONTHS[m]} <span className="text-gray-500">{y}</span></p>
+        <button type="button" onClick={() => onMonthChange(1)} className="grid h-11 w-11 place-items-center rounded-full border border-gray-200 bg-gray-50 text-2xl text-sky-800" aria-label="अगला महीना (next month)">›</button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center">
         {WEEKDAYS.map((w) => <div key={w} className="text-xs text-gray-500">{w}</div>)}
@@ -45,9 +45,9 @@ export default function Calendar({ month, statuses, tampered, selected, onSelect
               type="button"
               onClick={() => onSelect(d)}
               aria-label={`${d} ${tampered?.has(d) ? "tampered" : statuses.get(d) ?? "none"}`}
-              className={`aspect-square rounded-xl text-sm font-semibold ${tampered?.has(d) ? "animate-pulse bg-red-700 text-white" : COLORS[statuses.get(d) ?? "none"]} ${selected === d ? "ring-4 ring-sky-400" : ""} ${d === today ? "underline decoration-2" : ""}`}
+              className={`day-cell aspect-square text-sm font-semibold ${tampered?.has(d) ? "animate-pulse bg-red-700 text-white" : COLORS[statuses.get(d) ?? "none"]} ${selected === d ? "ring-4 ring-sky-300" : ""} ${d === today ? "outline outline-2 outline-offset-2 outline-sky-800" : ""}`}
             >
-              {tampered?.has(d) ? "⚠" : ""}{Number(d.slice(8))}
+              {tampered?.has(d) ? "!" : ""}{Number(d.slice(8))}
             </button>
           ) : (
             <div key={`x${i}`} />
@@ -55,11 +55,11 @@ export default function Calendar({ month, statuses, tampered, selected, onSelect
         )}
       </div>
       <div className="mt-3 flex flex-wrap justify-center gap-3 text-xs">
-        <span><span className="inline-block h-3 w-3 rounded bg-green-500" /> पूरा मिला</span>
-        <span><span className="inline-block h-3 w-3 rounded bg-red-500" /> बाकी है</span>
-        <span><span className="inline-block h-3 w-3 rounded bg-orange-400" /> अधूरा</span>
-        <span><span className="inline-block h-3 w-3 rounded bg-gray-200" /> दर्ज नहीं</span>
-        {!!tampered?.size && <span className="font-bold text-red-700"><span className="inline-block h-3 w-3 rounded bg-red-700" /> ⚠ बदला गया</span>}
+        <span><span className="inline-block h-3 w-3 rounded-sm bg-green-600" /> पूरा मिला</span>
+        <span><span className="inline-block h-3 w-3 rounded-sm bg-red-500" /> बाकी है</span>
+        <span><span className="inline-block h-3 w-3 rounded-sm bg-amber-400" /> अधूरा</span>
+        <span><span className="inline-block h-3 w-3 rounded-sm border border-dashed border-gray-400" /> दर्ज नहीं</span>
+        {!!tampered?.size && <span className="font-bold text-red-700"><span className="inline-block h-3 w-3 rounded bg-red-700" /> बदला गया</span>}
       </div>
     </div>
   );

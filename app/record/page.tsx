@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import DemoStamp from "@/components/DemoStamp";
 import { serverVoice, useProviders } from "@/components/ProviderBadge";
 import { RECORD_DAYS_REQUIRED } from "@/lib/config";
+import { PrintIcon, SealIcon, SpeakerIcon } from "@/components/Icons";
 import { BAND_LABEL, BANDS } from "@/lib/bands";
 import { checkIntegrity } from "@/lib/integrity";
 import { loadEntries, loadWorker, newId, type Entry, type Worker } from "@/lib/ledger";
@@ -109,9 +110,9 @@ export default function RecordPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <Link href="/" className="rounded-full bg-orange-100 px-4 py-2 text-lg" aria-label="वापस (back)">‹ 🏠</Link>
+        <Link href="/" className="rounded-full bg-orange-100 px-4 py-2 text-lg" aria-label="वापस (back)">‹ <span className="text-sm">घर</span></Link>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={speakRecord} className="rounded-2xl bg-sky-600 px-4 py-3 text-lg font-bold text-white shadow">🔊 रिकॉर्ड सुनाओ</button>
+          <button type="button" onClick={speakRecord} className="rounded-2xl bg-sky-600 px-4 py-3 text-lg font-bold text-white shadow"><SpeakerIcon className="mr-2 inline h-5 w-5" />रिकॉर्ड सुनाओ</button>
           {!p?.signer && worker && (
             <button
               type="button"
@@ -119,33 +120,34 @@ export default function RecordPage() {
               onClick={() => void submitForReview(worker, loadEntries(), activeProfileId()).then(setSent)}
               className="rounded-2xl bg-orange-500 px-4 py-3 text-lg font-bold text-white shadow disabled:opacity-60"
             >
-              🪪 {sent ? "यूनियन को भेजा" : "यूनियन को भेजें"}
+              <SealIcon className="mr-2 inline h-5 w-5" />{sent ? "यूनियन को भेजा" : "यूनियन को भेजें"}
             </button>
           )}
-          <button type="button" onClick={() => window.print()} className="rounded-2xl bg-emerald-600 px-4 py-3 text-lg font-bold text-white shadow">🖨 Print / PDF</button>
+          <button type="button" onClick={() => window.print()} className="rounded-2xl bg-emerald-600 px-4 py-3 text-lg font-bold text-white shadow"><PrintIcon className="mr-2 inline h-5 w-5" />Print / PDF</button>
         </div>
       </div>
 
       {sent && !p?.signer && (
         <p className="mb-3 rounded-xl bg-orange-100 p-3 font-semibold text-orange-900 print:hidden">
-          🪪 यूनियन जाँच बाकी (waiting for a union check) · <Link href="/union/review" className="underline">यूनियन साथी: यहाँ जाँचें</Link>
+          यूनियन जाँच बाकी (waiting for a union check) · <Link href="/union/review" className="underline">यूनियन साथी: यहाँ जाँचें</Link>
         </p>
       )}
       {tampered.size > 0 && (
         <p className="mb-3 rounded-xl bg-red-100 p-3 font-bold text-red-800" role="alert">
-          ⚠️ {tampered.size} एंट्री बदली गई हैं — वे इस रिकॉर्ड में नहीं गिनी गईं। ({tampered.size} altered entries are left out.)
+          {tampered.size} एंट्री बदली गई हैं — वे इस रिकॉर्ड में नहीं गिनी गईं। ({tampered.size} altered entries are left out.)
         </p>
       )}
       {qualifying < RECORD_DAYS_REQUIRED && (
         <p className="mb-3 rounded-xl bg-orange-100 p-3 font-semibold text-orange-900 print:hidden">
-          ⚠️ अभी {qualifying} दिन गिने गए, {RECORD_DAYS_REQUIRED} चाहिए। ({qualifying} of {RECORD_DAYS_REQUIRED} days count.)
+          अभी {qualifying} दिन गिने गए, {RECORD_DAYS_REQUIRED} चाहिए। ({qualifying} of {RECORD_DAYS_REQUIRED} days count.)
         </p>
       )}
 
-      <article className="rounded-xl border-4 border-double border-orange-500 p-5 print:rounded-none">
-        <header className="mb-4 border-b-2 border-orange-300 pb-3 text-center">
-          <p className="text-sm tracking-wide text-gray-600">कामबही · KaamBahi</p>
-          <h1 className="text-2xl font-bold">काम का रिकॉर्ड · Work Record</h1>
+      <article className="record-frame print:rounded-none">
+        <header className="mb-4 border-b-2 border-double border-sky-800/40 pb-3 text-center">
+          <div className="record-seal" aria-hidden>क</div>
+          <p className="text-sm text-gray-600">कामबही · <span className="tracking-[0.25em]">KAAMBAHI</span></p>
+          <h1 className="font-serif text-3xl font-extrabold text-ink">काम का रिकॉर्ड · Work Record</h1>
           <p className="mx-auto mt-1 max-w-xl text-xs font-semibold text-gray-700">{RECORD_WATERMARK.en}</p>
           <p className="mx-auto max-w-xl text-xs text-gray-600">{RECORD_WATERMARK.hi}</p>
         </header>
@@ -184,7 +186,7 @@ export default function RecordPage() {
                 <a href={signed?.url} target="_blank" rel="noreferrer" className="text-sky-800 underline print:hidden" data-verify-link>
                   जाँच लिंक खोलें (open verify link)
                 </a>
-                {p?.dev_pub && <p className="text-red-700">⚠️ development key — test only</p>}
+                {p?.dev_pub && <p className="text-red-700">development key — test only</p>}
               </>
             ) : (
               <p className="rounded bg-gray-100 p-3 text-gray-700">{signError ?? "QR बन रहा है… (signing)"}</p>
@@ -194,7 +196,7 @@ export default function RecordPage() {
 
         <table className="w-full border-collapse text-left">
           <thead>
-            <tr className="bg-orange-50">
+            <tr className="bg-sky-50 text-sky-900">
               {["#", "तारीख / Date", "साइट / Site", "मालिक / Employer", "दिन / Day", "सबूत / Band", "साथी / Saathi", "Hash"].map((h) => (
                 <th key={h} className="border border-gray-300 px-1.5 py-1 font-semibold">{h}</th>
               ))}

@@ -25,11 +25,11 @@ export default function SlotChips({ fields, active }: { fields: Fields | null; a
       {chips.map((c) => (
         <li
           key={c.slot}
-          className={`rounded-full px-2.5 py-1 text-sm transition-colors ${c.value ? "bg-green-100 font-semibold text-green-900" : "bg-gray-100 text-gray-400"} ${
-            active === c.slot ? "ring-2 ring-sky-500" : ""
+          className={`rounded-md border px-2.5 py-1 font-serif text-sm transition-all duration-300 ${c.value ? "-rotate-1 border-green-700/40 bg-green-100 font-bold text-green-900 shadow-[0_2px_0_rgba(47,107,79,.35)]" : "border-dashed border-gray-300 text-gray-400"} ${
+            active === c.slot ? "scale-110 ring-2 ring-sky-600" : ""
           }`}
         >
-          <span aria-hidden>{c.icon}</span> {c.value ?? c.label}
+          {c.value ?? c.label}
         </li>
       ))}
     </ul>

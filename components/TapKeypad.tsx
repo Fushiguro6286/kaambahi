@@ -18,8 +18,10 @@ export default function TapKeypad({ value, onChange, maxLength = 6, label, mask 
   return (
     <div className="w-full">
       {label && <p className="mb-1 text-center text-sm text-gray-600">{label}</p>}
-      <div className="mb-3 min-h-[3.5rem] rounded-2xl border-2 border-gray-300 bg-white py-2 text-center text-4xl font-bold tracking-widest" aria-live="polite">
-        {mask ? "●".repeat(value.length) + "○".repeat(Math.max(0, maxLength - value.length)) : value || "—"}
+      <div className="mb-3 grid min-h-[3.5rem] place-items-center rounded-2xl border border-gray-300 bg-white py-2 text-center font-serif text-4xl font-extrabold tracking-widest text-ink shadow-inner" aria-live="polite">
+        {mask ? (
+          <span aria-label={`${value.length} of ${maxLength}`}>{Array.from({ length: maxLength }, (_, i) => <span key={i} className={`pin-dot ${i < value.length ? "on" : ""}`} />)}</span>
+        ) : value || "—"}
       </div>
       <div className="grid grid-cols-3 gap-2">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"].map((k) => (
@@ -28,7 +30,7 @@ export default function TapKeypad({ value, onChange, maxLength = 6, label, mask 
             type="button"
             onClick={() => press(k)}
             aria-label={k === "⌫" ? "मिटाएँ (backspace)" : k === "C" ? "साफ़ (clear)" : k}
-            className="h-14 rounded-2xl bg-white text-2xl font-bold shadow active:bg-orange-100"
+            className="key-cap"
           >
             {k}
           </button>
