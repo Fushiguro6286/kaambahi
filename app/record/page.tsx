@@ -194,6 +194,7 @@ export default function RecordPage() {
           </div>
         </div>
 
+        <div className="overflow-x-auto print:overflow-visible">
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="bg-sky-50 text-sky-900">
@@ -217,6 +218,7 @@ export default function RecordPage() {
             ))}
           </tbody>
         </table>
+        </div>
 
         {summary.backfilled_dates.length > 0 && (
           <p className="mt-3 rounded bg-gray-100 p-2 text-xs">
